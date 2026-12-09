@@ -8,6 +8,7 @@
   <title>مِداد — مختبر اللغة العربية</title>
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./src/reading-ui.css">
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
@@ -35,13 +36,13 @@
         </div>
         <div class="hero-stats" aria-label="محتوى مِداد">
           <div><strong id="lessonCount">—</strong><span>موضوعًا دراسيًا</span></div>
+          <div><strong id="questionCount">—</strong><span>سؤالًا مفسرًا في الدروس</span></div>
           <div><strong id="doneCount">—</strong><span>درسًا أنجزته</span></div>
-          <div><strong>٣</strong><span>مسارات للفهم والتطبيق</span></div>
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
         <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
-        <div class="art-seal"><span>م</span><i>ِ</i><b>داد</b></div>
+        <div class="art-seal"><b>مِداد</b><small>للكلمة أثر.</small></div>
         <div class="art-note note-top">قَرَأَ</div><div class="art-note note-side">فَهِمَ</div><div class="art-note note-bottom">أَنْشَأَ</div>
         <svg class="art-thread" viewBox="0 0 420 350" role="presentation">
           <path d="M44 270 C90 80 172 66 215 181 S333 278 372 82"/>
@@ -64,9 +65,10 @@
         <p>كل بطاقة تقودك إلى فكرة وتمرين وموضعها في الكتاب.</p>
       </div>
       <div class="library-tools">
-        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" placeholder="ابحث عن درس أو مهارة…" autocomplete="off"><kbd>/</kbd></label>
+        <label class="search-box"><span aria-hidden="true">⌕</span><input id="searchInput" type="search" aria-label="ابحث عن درس أو مهارة" placeholder="ابحث عن درس أو مهارة…" autocomplete="off"><kbd>/</kbd></label>
         <div class="filter-row" id="filterRow" role="group" aria-label="تصفية مسارات الدروس"></div>
       </div>
+      <p class="search-result-count" id="searchResultCount" aria-live="polite"></p>
       <div class="library-layout">
         <aside class="library-rail">
           <div class="rail-card">
@@ -93,12 +95,13 @@
     </section>
 
     <section class="review-section" id="practice" aria-labelledby="reviewTitle">
-      <div class="review-heading"><div><p class="eyebrow">دفتر المراجعة</p><h2 id="reviewTitle">استرجع الفكرة، ثم اختبر دليلك.</h2><p>جولة قصيرة من خمسة أسئلة تختارها المنصة من موضوعات المنهج، مع تفسير فوري للإجابة.</p></div><button class="review-start" id="reviewStart" type="button">ابدأ مراجعة سريعة <span aria-hidden="true">←</span></button></div>
+      <div class="review-heading"><div><p class="eyebrow">دفتر المراجعة</p><h2 id="reviewTitle">استرجع الفكرة، ثم اختبر دليلك.</h2><p>أسئلة مستقلة عن تدريب الدروس. اختر مسارًا لجولة مركزة، واقرأ تفسير كل إجابة.</p></div><div class="review-controls"><label for="reviewCategory">مسار المراجعة</label><select id="reviewCategory"><option>الكل</option></select><button class="review-start" id="reviewStart" type="button">ابدأ المراجعة <span aria-hidden="true">←</span></button></div></div>
       <div class="review-panel" id="reviewPanel" aria-live="polite"><p>ابدأ الجولة عندما تكون مستعدًا. إجاباتك لا تغادر هذا الجهاز.</p></div>
+      <div class="papers-heading"><p class="eyebrow">أوراق التطبيق</p><h3>اجمع المهارات في نص جديد.</h3><p>ثلاث أوراق أصلية فيها فهم وتحليل وإعراب وكتابة، ومفاتيح تصحيح. توزيعها تدريبي من إعداد مِداد.</p></div><div id="paperGrid" class="paper-grid"></div>
     </section>
 
     <section class="about-section" id="about">
-      <div class="about-seal" aria-hidden="true">مِ<br><small>داد</small></div>
+      <div class="about-seal" aria-hidden="true">مِداد</div>
       <div><p class="eyebrow">عن هذا المشروع</p><h2>محتوى أصلي، ومصدر معروف.</h2><p>خريطة الموضوعات مرتبطة بكتاب الوزارة للعام ٢٠٢٦–٢٠٢٧. الشروح والأنشطة والأمثلة من إعداد مِداد، والمرجع لا يُنسخ إلى الموقع.</p></div>
       <a href="./CURRICULUM.md">خريطة المنهج <span>↗</span></a>
     </section>

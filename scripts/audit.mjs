@@ -1,34 +1,43 @@
-import { access, readFile } from "node:fs/promises";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { readingPoetryLessons } from "../src/content-reading-literature.js";
-import { proseLanguageLessons } from "../src/content-prose-language.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const lessons = [...readingPoetryLessons, ...proseLanguageLessons];
-const problems = [];
-for (const file of ["index.html", "styles.css", "favicon.svg", "src/app.js", "src/text.js", "CURRICULUM.md", "specs/source-book.md"]) {
-  try { await access(path.join(root, file)); } catch { problems.push(`ملف مطلوب غير موجود: ${file}`); }
+import {access,readFile,readdir} from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {lessons,expansions} from '../src/content.js';
+import {reviewBank,practicePapers} from '../src/review-bank.js';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const errors=[];
+for(const file of ['index.html','styles.css','src/reading-ui.css','src/application.js','src/content.js','CURRICULUM.md','specs/source-book.md'])try{await access(path.join(root,file));}catch{errors.push('ملف مفقود: '+file);}
+const html=await readFile(path.join(root,'index.html'),'utf8');
+const entry=await readFile(path.join(root,'src/app.js'),'utf8');
+if(!entry.includes("import './application.js'"))errors.push('التطبيق الموسع غير مربوط بنقطة التشغيل');
+if(!/<html[^>]+lang="ar"[^>]+dir="rtl"/.test(html))errors.push('اتجاه الصفحة أو لغتها');
+if(!html.includes('./src/app.js')||!html.includes('./src/reading-ui.css'))errors.push('ربط التطبيق والواجهة');
+if(lessons.length!==29||new Set(lessons.map(lesson=>lesson.id)).size!==29||Object.keys(expansions).length!==29)errors.push('تغطية معرّفات الوحدات29');
+const allIds=new Set(),prompts=new Set();
+const balance=[0,0,0];
+for(const lesson of lessons){
+  if(!lesson.pages||!lesson.summary||!lesson.title)errors.push(lesson.id+': تعريف الدرس');
+  if(lesson.sections.length<3)errors.push(lesson.id+': شرح غير مفصل');
+  const sectionIds=new Set();
+  for(const section of lesson.sections){
+    if(sectionIds.has(section.id))errors.push(lesson.id+': محور مكرر '+section.id);sectionIds.add(section.id);
+    if(!section.title||!section.sourcePages||section.explanation.length<2||!section.examples?.length||section.examples.some(example=>!example.text||!example.analysis))errors.push(lesson.id+'/'+section.id+': شرح أو مصدر أو مثال');
+    if(!lesson.questions.some(question=>question.skill===section.id))errors.push(lesson.id+'/'+section.id+': بلا تدريب');
+  }
+  if(lesson.questions.length<5)errors.push(lesson.id+': تدريب قليل');
+  for(const question of lesson.questions){
+    if(allIds.has(question.id))errors.push('سؤال مكرر:'+question.id);allIds.add(question.id);prompts.add(question.prompt);
+    if(!sectionIds.has(question.skill)||!question.prompt||question.choices.length<3||question.choices.filter(choice=>choice.correct).length!==1||question.choices.some(choice=>!choice.text||!choice.why))errors.push(question.id+': مفتاح أو مهارة أو تفسير');
+    balance[question.choices.findIndex(choice=>choice.correct)]++;
+  }
+  if(!lesson.writing?.prompt||!lesson.writing?.model||lesson.writing?.rubric.length<3)errors.push(lesson.id+': كتابة بلا نموذج ومعايير');
+  if(!lesson.activity?.instruction||lesson.activity?.categories.length<2||lesson.activity?.items.length<3||lesson.activity.items.some(item=>!item.text||!item.why||!lesson.activity.categories.includes(item.answer)))errors.push(lesson.id+': نشاط غير قابل للتصحيح');
 }
-const html = await readFile(path.join(root, "index.html"), "utf8");
-const css = await readFile(path.join(root, "styles.css"), "utf8");
-if (!/<html\b[^>]*lang="ar"[^>]*dir="rtl"/i.test(html)) problems.push("الوثيقة لا تعلن العربية واتجاه RTL.");
-if (!html.includes('./src/app.js')) problems.push("التطبيق الرئيسي غير مربوط بصفحة الموقع.");
-if (/vendor\/empty\.css|@import\s+url\([^)]*https?:/i.test(css)) problems.push("استيراد CSS مفقود أو خارجي.");
-if (/https?:\/\/(?!elearnningcontent\.blob\.core\.windows\.net|moe\.gov\.eg)/i.test(html)) problems.push("رابط خارجي يحتاج مراجعة المصدر.");
-if (!html.includes("#practice") || !html.includes("#library")) problems.push("مسار المراجعة أو المكتبة غير ظاهر في الصفحة.");
-if (lessons.length !== 29) problems.push(`عدد الدروس المتوقع 29؛ الموجود ${lessons.length}.`);
-const ids = lessons.map((lesson) => lesson.id);
-if (new Set(ids).size !== ids.length) problems.push("معرّفات الدروس غير فريدة.");
-const expected = new Set(["القراءة", "الأدب الشعري", "الأدب النثري", "البلاغة والنقد", "التدريبات اللغوية"]);
-for (const category of expected) if (!lessons.some((lesson) => lesson.category === category)) problems.push(`لا توجد دروس في مسار ${category}.`);
-for (const lesson of lessons) {
-  if (!lesson.title || !lesson.summary || !lesson.pages) problems.push(`${lesson.id}: عنوان أو ملخص أو مرجع صفحة ناقص.`);
-  if (lesson.outcomes?.length < 3 || lesson.concepts?.length < 3) problems.push(`${lesson.id}: الأهداف أو المفاهيم أقل من ثلاثة.`);
-  if (!lesson.example?.text || !lesson.example?.analysis || !lesson.practice?.instruction) problems.push(`${lesson.id}: التطبيق أو التحليل غير مكتمل.`);
-  if (lesson.quiz?.choices?.length !== 3 || lesson.quiz.choices.filter((choice) => choice.correct).length !== 1 || lesson.quiz.choices.some((choice) => !choice.why)) problems.push(`${lesson.id}: صيغة السؤال أو مفتاحه غير مكتمل.`);
+for(const question of [...reviewBank,...practicePapers.flatMap(paper=>paper.questions)]){
+  if(allIds.has(question.id)||prompts.has(question.prompt))errors.push(question.id+': المراجعة تكرر سؤال الدرس');
+  allIds.add(question.id);
+  if(!question.pages||question.choices.filter(choice=>choice.correct).length!==1||question.choices.some(choice=>!choice.why))errors.push(question.id+': مصدر أو مفتاح المراجعة');
 }
-if (problems.length) {
-  process.stderr.write(`فشل تدقيق مِداد (${problems.length}):\n- ${problems.join("\n- ")}\n`);
-  process.exitCode = 1;
-} else process.stdout.write(`نجح تدقيق مِداد: ${lessons.length} درسًا، 5 مسارات، مرجع ومثال وتدريب ومفتاح إجابة لكل درس.\n`);
+async function inspect(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())await inspect(file);else {if(/(^qa[-.]|\.pdf$|extracted|transcript|source-book)/i.test(entry.name))errors.push('ملف خاص في src:'+entry.name);if(/\.(js|css)$/.test(entry.name)){const text=await readFile(file,'utf8');if(/https?:\/\/(?:cdn\.|unpkg|fonts\.googleapis|cdnjs)/i.test(text))errors.push('اعتماد CDN:'+entry.name);}}}}
+await inspect(path.join(root,'src'));
+const result={lessons:lessons.length,sections:lessons.reduce((sum,lesson)=>sum+lesson.sections.length,0),lessonQuestions:lessons.reduce((sum,lesson)=>sum+lesson.questions.length,0),reviewQuestions:reviewBank.length,papers:practicePapers.length,paperQuestions:practicePapers.reduce((sum,paper)=>sum+paper.questions.length,0),writtenTasks:practicePapers.reduce((sum,paper)=>sum+paper.written.length,0),correctPositions:balance,errors};
+console.log(JSON.stringify(result,null,2));if(errors.length)process.exitCode=1;

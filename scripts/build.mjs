@@ -2,8 +2,11 @@ import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {spawnSync} from 'node:child_process';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const audit=spawnSync(process.execPath,['scripts/audit.mjs'],{cwd:project,stdio:'inherit',windowsHide:true});
+if(audit.status!==0)process.exit(audit.status||1);
 const output = path.join(project, "dist");
 if (path.dirname(output) !== project || path.basename(output) !== "dist") throw new Error("رفض مسار بناء غير متوقع.");
 await rm(output, { recursive: true, force: true });
@@ -34,5 +37,6 @@ async function collect(directory, prefix = "") {
 }
 await collect(output);
 const sourceFingerprint = createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
-await writeFile(path.join(output, "release.json"), JSON.stringify({ name: "Midad Arabic Learning", version: "0.1.0", sourceFingerprint, files: manifest }, null, 2) + "\n");
+const {version}=JSON.parse(await readFile(path.join(project,'package.json'),'utf8'));
+await writeFile(path.join(output, "release.json"), JSON.stringify({ name: "Midad Arabic Learning", version, sourceFingerprint, files: manifest }, null, 2) + "\n");
 process.stdout.write(`بُنيت نسخة مِداد في dist/ (${Object.keys(manifest).length} ملفًا، بصمة ${sourceFingerprint.slice(0, 16)}).\n`);
