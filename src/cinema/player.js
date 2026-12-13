@@ -88,6 +88,14 @@ export function openCinema(root,n,lesson,storage){
       ${button('repeat','تكرار المشهد')}${button('save','☆ احفظ المشهد')}${button('read','تكبير الشرح')}
       <a id="reel-lesson">افتح في مِداد ←</a>
     </div>
+    <section class="reel-draft" hidden>
+      <label for="reel-writing">مسوّدتي · <span></span></label>
+      <p id="reel-task"></p>
+      <textarea id="reel-writing" maxlength="6000" rows="4" placeholder="جرّب صياغتك هنا وقارنها بالنموذج بعد إكمال العرض." aria-describedby="reel-task"></textarea>
+      <div><small id="reel-count" role="status"></small>
+        ${button('export','نزّل مسوّدات الفيلم')}
+        ${button('model','قارن بالنموذج')}</div>
+    </section>
     <div class="reel-current"><strong></strong> <span></span></div>
     <div class="reel-shelf">
       <div class="reel-tools"><label>ابحث في الفيلم<input type="search" id="reel-find" placeholder="اكتب كلمة من الشرح"></label>
@@ -101,6 +109,28 @@ export function openCinema(root,n,lesson,storage){
   const stage=$('.reel-stage'),canvas=$('canvas'),seek=$('#reel-time'),elapsed=$('#reel-elapsed');
   const kind=$('#reel-kind'),find=$('#reel-find'),list=$('#reel-list'),caption=$('#reel-caption');
   const select=$('#reel-audio'),audio=soundtrack(events,()=>{if(!ctrl.signal.aborted)$('.reel-warning').hidden=false});
+  const taskBox=$('.reel-draft'),draft=$('#reel-writing'),draftState=$('#reel-count');
+  const tasks=scenes.filter(s=>s.writing),draftId=l=>'midad-draft-'+n+'-'+l;
+  const memory=new Map();
+  function restore(l){
+    const text=memory.get(l)??storage.read(draftId(l),'');
+    return typeof text==='string'?text.slice(0,6000):'';
+  }
+  function countDraft(){
+    const words=draft.value.trim().match(/\S+/gu)?.length||0;
+    const stored=storage.read(draftId(current.lesson),'');
+    draftState.textContent='عدد الكلمات '+ar(words)+(draft.value!==stored?' · تعذّر الحفظ الدائم، نزّل نسخة قبل المغادرة.':words?' · حُفظت على هذا الجهاز':'');
+    get('export').disabled=!tasks.some(s=>restore(s.lesson).trim());
+  }
+  function writing(s){
+    taskBox.hidden=!(s.writing||s.model||s.rubric);
+    if(taskBox.hidden)return;
+    const task=tasks[s.lesson-1];
+    $('.reel-draft span').textContent=s.heading;
+    $('#reel-task').textContent=task.text;
+    draft.value=restore(s.lesson);countDraft();
+    get('model').hidden=!!s.model;
+  }
   const on=(btn,fn)=>listen(get(btn),'click',fn);
   function reading(v){
     stage.classList.toggle('reading',v);flag('read',v);
@@ -158,7 +188,7 @@ export function openCinema(root,n,lesson,storage){
       $('#reel-lesson').href=film.link(s.lesson).replace('./index.html','');
       $('.reel-current strong').textContent=s.heading;
       $('.reel-current span').textContent=' · '+(answer?'الإجابة':s.tag)+' · '+s.pages;
-      transcript(s,answer);
+      transcript(s,answer);writing(s);
       canvas.setAttribute('aria-label',s.heading+'، '+(answer?'الإجابة':s.tag));
       mark();highlight();
     }
@@ -273,6 +303,24 @@ export function openCinema(root,n,lesson,storage){
   on('save',()=>{
     if(saved.has(current.id))saved.delete(current.id);else saved.add(current.id);
     storage.write(key,[...saved]);mark();if(kind.value==='saved')fill();
+  });
+  listen(draft,'focus',()=>{if(playing)pause()});
+  listen(draft,'input',()=>{
+    memory.set(current.lesson,draft.value);
+    storage.write(draftId(current.lesson),draft.value);countDraft();
+  });
+  on('model',()=>{
+    if(playing)pause();
+    seekTo(scenes[tasks[current.lesson-1].id+1].start);
+    reading(true);stage.scrollIntoView({block:'nearest'});
+  });
+  on('export',()=>{
+    const lines=tasks.filter(s=>restore(s.lesson).trim()).map(s=>[s.heading,s.text,'مسوّدتي',restore(s.lesson)].join('\r\n'));
+    if(!lines.length)return;
+    const file=new Blob(['\uFEFFمِداد · '+film.title+'\r\n\r\n'+lines.join('\r\n\r\n')],{type:'text/plain;charset=utf-8'});
+    const a=document.createElement('a');
+    a.download='مِداد - '+film.title+'.txt';a.href=URL.createObjectURL(file);
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   });
   on('full',full);
   const picture=$('.reel-picture');

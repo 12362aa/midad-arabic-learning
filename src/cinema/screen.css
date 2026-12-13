@@ -130,3 +130,10 @@
 #reel-feedback{color:#ffe3a9;margin-block:8px 0}
 .reel-stage:is(:fullscreen,.expanded) .reel-exercise{max-height:24dvh;overflow:auto}
 @media(max-height:480px){.reel-stage:is(:fullscreen,.expanded) .reel-inline{position:static}}
+.reel-draft{background:var(--card);color:var(--ink);padding:18px;border:1px solid var(--line);border-radius:16px;margin-bottom:20px}
+.reel-draft label{font-weight:800;color:var(--accent)}
+.reel-draft p{margin-block:7px 10px}
+.reel-draft textarea{display:block;width:100%;resize:vertical;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;line-height:1.9;padding:10px 14px;font-size:19px}
+.reel-draft div{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#reel-count{margin-inline-end:auto}
+#film-view .reel-draft button:disabled{opacity:.55;cursor:default}
