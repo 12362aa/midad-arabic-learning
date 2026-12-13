@@ -1,3 +1,4 @@
+import {trainings} from '../src/training.js';
 import {access,readFile,readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -37,7 +38,17 @@ for(const question of [...reviewBank,...practicePapers.flatMap(paper=>paper.ques
   allIds.add(question.id);
   if(!question.pages||question.choices.filter(choice=>choice.correct).length!==1||question.choices.some(choice=>!choice.why))errors.push(question.id+': مصدر أو مفتاح المراجعة');
 }
+const integratedSkills=new Set(lessons.find(l=>l.id==='integrated-practice').sections.map(s=>s.id));
+if(trainings.length!==21||!html.includes('href="#training"'))errors.push('فهرس التدريبات العامة');
+for(const [i,item] of trainings.entries()){
+  if(item.number!==i+1||!item.pages||!item.passage||!item.title||!item.task||!item.model||item.questions.length!==2)errors.push('بيانات التدريب '+item.number);
+  for(const q of item.questions){
+    if(!q.prompt||prompts.has(q.prompt)||allIds.has(q.id)||!integratedSkills.has(q.skill)||q.choices.length!==3||
+       q.choices.filter(c=>c.correct).length!==1||q.choices.some(c=>!c.text||!c.why))errors.push('سؤال التدريب '+q.id);
+    prompts.add(q.prompt);allIds.add(q.id);
+  }
+}
 async function inspect(dir){for(const entry of await readdir(dir,{withFileTypes:true})){const file=path.join(dir,entry.name);if(entry.isDirectory())await inspect(file);else {if(/(^qa[-.]|\.pdf$|extracted|transcript|source-book)/i.test(entry.name))errors.push('ملف خاص في src:'+entry.name);if(/\.(js|css)$/.test(entry.name)){const text=await readFile(file,'utf8');if(/https?:\/\/(?:cdn\.|unpkg|fonts\.googleapis|cdnjs)/i.test(text))errors.push('اعتماد CDN:'+entry.name);}}}}
 await inspect(path.join(root,'src'));
-const result={lessons:lessons.length,sections:lessons.reduce((sum,lesson)=>sum+lesson.sections.length,0),lessonQuestions:lessons.reduce((sum,lesson)=>sum+lesson.questions.length,0),reviewQuestions:reviewBank.length,papers:practicePapers.length,paperQuestions:practicePapers.reduce((sum,paper)=>sum+paper.questions.length,0),writtenTasks:practicePapers.reduce((sum,paper)=>sum+paper.written.length,0),correctPositions:balance,errors};
+const result={lessons:lessons.length,sections:lessons.reduce((sum,lesson)=>sum+lesson.sections.length,0),lessonQuestions:lessons.reduce((sum,lesson)=>sum+lesson.questions.length,0),reviewQuestions:reviewBank.length,papers:practicePapers.length,paperQuestions:practicePapers.reduce((sum,paper)=>sum+paper.questions.length,0),writtenTasks:practicePapers.reduce((sum,paper)=>sum+paper.written.length,0),generalTrainings:trainings.length,trainingQuestions:trainings.flatMap(t=>t.questions).length,trainingWriting:trainings.filter(t=>t.model).length,correctPositions:balance,errors};
 console.log(JSON.stringify(result,null,2));if(errors.length)process.exitCode=1;

@@ -46,3 +46,30 @@ test('كل الدروس قابلة للرسم ولا تسرب قيمًا ناق�
     assert.ok(lesson.questions.every(question=>question.label),lesson.id);
   }
 });
+test('تدريب البيروني الشفهي يعرض المهمة ومعايير الاستماع دون طلب تسجيل',()=>{
+  const biruni=lessons.find(lesson=>lesson.id==='biruni');
+  assert.equal(biruni.oralPractice.criteria.length,5);
+  const html=lessonMarkup(biruni,{completed:[],notes:{}},'https://moe.gov.eg');
+  assert.match(html,/تدريب شفهي/);
+  assert.match(html,/قدّم لزملائك في دقيقة/);
+  assert.match(html,/data-oral-criterion=/);
+  assert.match(html,/دون تسجيل أو رفع صوت/);
+  assert.doesNotMatch(lessonMarkup(lessons.find(lesson=>lesson.id==='jerusalem'),{completed:[],notes:{}},'https://moe.gov.eg'),/تدريب شفهي/);
+});
+test('تدريبات المفردات والمعجم تغطي الشواهد الموثقة في ص219 و223–224 و226',()=>{
+  const integrated=lessons.find(lesson=>lesson.id==='integrated-practice');
+  const sourceSection=integrated.sections.find(section=>section.id==='integrated-source');
+  const prepositions=lessons.find(lesson=>lesson.id==='particles').sections.find(section=>section.id==='original-prepositions');
+  const questions=new Map(integrated.questions.map(question=>[question.id,question]));
+  assert.equal(sourceSection.sourcePages,'223–224');
+  assert.ok(prepositions.explanation.some(text=>text.includes('الواو والتاء هنا للقسم')));
+  assert.ok(prepositions.examples.some(example=>example.text.includes('مذ يومٍ')&&example.text.includes('منذُ يومينِ')));
+  assert.ok(prepositions.examples.some(example=>example.text.includes('حضرَ الطلابُ خلا طالبٍ')));
+  assert.equal(questions.get('integrated-20').choices.find(choice=>choice.correct).text,'الأمانة');
+  assert.equal(questions.get('integrated-21').choices.find(choice=>choice.correct).text,'العجز المالي عن الوفاء بالديون');
+  assert.match(questions.get('integrated-22').choices.find(choice=>choice.correct).text,/الجذر خ ر ع/);
+  assert.equal(questions.get('integrated-18').choices.find(choice=>!choice.correct).text,'لواءان');
+  assert.ok(integrated.questions.some(question=>question.id==='integrated-23'&&question.skill==='integrated-reading'));
+  assert.ok(integrated.questions.some(question=>question.id==='integrated-24'&&question.skill==='integrated-reading'));
+  assert.ok(integrated.questions.some(question=>question.id==='integrated-25'&&question.skill==='integrated-summary'));
+});

@@ -14,6 +14,9 @@ await mkdir(output, { recursive: true });
 
 const files = ["index.html", "styles.css", "favicon.svg", "CURRICULUM.md"];
 for (const file of files) await copyFile(path.join(project, file), path.join(output, file));
+const publicCoveragePath = path.join("specs", "general-training-coverage.md");
+await mkdir(path.join(output, "specs"), { recursive: true });
+await copyFile(path.join(project, publicCoveragePath), path.join(output, publicCoveragePath));
 async function copyTree(source, target) {
   await mkdir(target, { recursive: true });
   for (const entry of await readdir(source, { withFileTypes: true })) {

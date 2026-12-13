@@ -1,3 +1,5 @@
+import {trainings,cleanTraining,trainingIndex,trainingView,scoreLine} from './training.js';
+import {countLabel} from './text.js';
 import {lessons} from './content.js';
 import {normalizeArabicSearch} from './text.js';
 import {escapeHtml as h,orderChoices,sanitizeState,sampleQuestions,checkClassification,sanitizePaperNotes} from './learning.js';
@@ -19,15 +21,41 @@ let activeFilter='الكل',review=null,currentLesson=null,currentPaper=null,cur
 let focusBeforeDialog=null,focusReturnSelector=null;
 function saveState(){try{localStorage.setItem('midad:v1',JSON.stringify(state));return true;}catch{return false;}}
 function savePaperNotes(){try{localStorage.setItem('midad:papers:v1',JSON.stringify(paperNotes));return true;}catch{return false;}}
+let currentTraining=null;
+const trainingProgress=Object.fromEntries(trainings.map(item=>{
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('midad:training:v1:'+item.number));}catch{}
+  return [item.number,cleanTraining(item,saved)];
+}));
+function saveTraining(){
+  const entry=trainingProgress[currentTraining.number];
+  $('#trainingScore').textContent=scoreLine(currentTraining,entry);
+  try{
+    localStorage.setItem('midad:training:v1:'+currentTraining.number,JSON.stringify(entry));
+    $('.note-status').textContent='حُفظ تقدمك على هذا الجهاز.';
+  }catch{$('.note-status').textContent='تعذّر الحفظ على الجهاز. انسخ مسودتك قبل المغادرة.';}
+}
+function openTraining(n){
+  currentLesson=currentPaper=null;
+  currentTraining=trainings.find(t=>t.number===n);
+  currentQuestions=currentTraining?.questions||[];
+  const progress=trainingProgress[n];
+  $('#dialogContent').innerHTML=currentTraining?trainingView(currentTraining,progress,sourceUrl):trainingIndex(trainingProgress);
+  currentQuestions.forEach((q,i)=>{
+    const chosen=q.choices.findIndex(c=>c.text===progress.answers[i]);
+    if(chosen>=0)answerQuestion($('[data-question="'+i+'"] [data-choice="'+chosen+'"]'),true);
+  });
+  showDialog();
+}
 function renderFilters(){
   $('#filterRow').innerHTML=categories.map(category=>`<button class="filter-chip" type="button" data-filter="${h(category)}" aria-pressed="${category===activeFilter}">${h(category)}</button>`).join('');
 }
 function renderLessons(){
   const query=normalizeArabicSearch($('#searchInput').value.trim());
   const shown=lessons.filter(lesson=>(activeFilter==='الكل'||lesson.category===activeFilter)&&(!query||normalizeArabicSearch([lesson.title,lesson.subtitle,lesson.summary,...lesson.outcomes,...lesson.sections.map(section=>section.title)].join(' ')).includes(query)));
-  $('#lessonGrid').innerHTML=shown.map(lesson=>`<button class="lesson-card${state.completed.includes(lesson.id)?' is-done':''}" type="button" data-open="${h(lesson.id)}" aria-haspopup="dialog"><span class="card-top"><span>${h(lesson.category)}</span><span class="card-symbol" aria-hidden="true">${number.format(lessons.indexOf(lesson)+1)}</span></span><span class="card-title">${h(lesson.title)}</span><span class="card-summary">${h(lesson.summary)}</span><span class="card-bottom"><span>${state.completed.includes(lesson.id)?'أُنجز ✓':`${number.format(lesson.sections.length)} محاور · ${number.format(lesson.questions.length)} أسئلة`}</span><span class="card-page">ص ${h(lesson.pages)} ←</span></span></button>`).join('');
+  $('#lessonGrid').innerHTML=shown.map(lesson=>`<button class="lesson-card${state.completed.includes(lesson.id)?' is-done':''}" type="button" data-open="${h(lesson.id)}" aria-haspopup="dialog"><span class="card-top"><span>${h(lesson.category)}</span><span class="card-symbol" aria-hidden="true">${number.format(lessons.indexOf(lesson)+1)}</span></span><span class="card-title">${h(lesson.title)}</span><span class="card-summary">${h(lesson.summary)}</span><span class="card-bottom"><span>${state.completed.includes(lesson.id)?'أُنجز ✓':`${countLabel(lesson.sections.length,'محاور','محورًا')} · ${countLabel(lesson.questions.length,'أسئلة','سؤالًا')}`}</span><span class="card-page">ص ${h(lesson.pages)} ←</span></span></button>`).join('');
   $('#emptyState').hidden=shown.length>0;
-  $('#searchResultCount').textContent=`${number.format(shown.length)} موضوعًا`;
+  $('#searchResultCount').textContent=`${countLabel(shown.length,'موضوعات','موضوعًا','موضوع واحد','موضوعان')}`;
   updateProgress();
 }
 function updateProgress(){
@@ -44,7 +72,7 @@ function showDialog(){
 }
 function openLesson(id,updateUrl=true){
   const lesson=lessons.find(item=>item.id===id);if(!lesson)return;
-  currentLesson=lesson;currentPaper=null;currentQuestions=lesson.questions;
+  currentTraining=null;currentLesson=lesson;currentPaper=null;currentQuestions=lesson.questions;
   $('#dialogContent').innerHTML=lessonMarkup(lesson,state,sourceUrl);
   if(lesson.id==='abrogators')$('#lesson-activity').insertAdjacentHTML('afterend',workbenchMarkup());
   if(lesson.id==='artistic-unity')$('#lesson-activity').insertAdjacentHTML('afterend',cohesionMarkup());
@@ -54,7 +82,7 @@ function openLesson(id,updateUrl=true){
 }
 function openPaper(id,updateUrl=true){
   const source=practicePapers.find(item=>item.id===id);if(!source)return;
-  currentPaper={...source,questions:source.questions.map(orderChoices)};currentLesson=null;currentQuestions=currentPaper.questions;paperAnswers={};
+  currentTraining=null;currentPaper={...source,questions:source.questions.map(orderChoices)};currentLesson=null;currentQuestions=currentPaper.questions;paperAnswers={};
   $('#dialogContent').innerHTML=paperMarkup(currentPaper,paperNotes[id]);
   if(updateUrl)history.replaceState(null,'',`#paper-${encodeURIComponent(id)}`);
   showDialog();
@@ -67,12 +95,14 @@ function applyTheme(){
   $('#themeToggle').setAttribute('aria-pressed',String(state.theme==='dark'));
   $('#themeToggle').textContent=state.theme==='dark'?'☼ الوضع الفاتح':'◐ الوضع الداكن';
 }
-function answerQuestion(button){
+function answerQuestion(button,restore=false){
   const card=button.closest('[data-question]'),questionIndex=Number(card.dataset.question),question=currentQuestions[questionIndex];
   const selected=Number(button.dataset.choice),answer=question?.choices[selected];if(!answer)return;
   $$('[data-choice]',card).forEach(option=>{option.setAttribute('aria-pressed',String(option===button));option.classList.toggle('is-correct',question.choices[Number(option.dataset.choice)].correct);option.classList.toggle('is-wrong',option===button&&!answer.correct);});
   const feedback=$('.quiz-feedback',card);feedback.dataset.state=answer.correct?'correct':'wrong';feedback.textContent=`${answer.correct?'صحيح. ':'راجع السبب. '}${answer.why}`;
-  if(currentPaper)paperAnswers[questionIndex]=selected;
+  if(currentTraining){
+    if(!restore){trainingProgress[currentTraining.number].answers[questionIndex]=answer.text;saveTraining();}
+  }else if(currentPaper)paperAnswers[questionIndex]=selected;
   else {state.attempts[question.id]={selected,correct:answer.correct,at:Date.now()};saveState();}
 }
 function checkActivity(){
@@ -110,7 +140,7 @@ function answerReview(event){
 function scorePaper(){
   const answered=Object.keys(paperAnswers).length;
   const score=currentQuestions.filter((question,index)=>question.choices[paperAnswers[index]]?.correct).length;
-  $('.paper-result').textContent=`اختيار الإجابة: ${number.format(score)} من ${number.format(currentQuestions.length)}. أجبت عن ${number.format(answered)} أسئلة. راجع الكتابة بنفسك وفق النموذج والمعايير؛ درجتها منفصلة.`;
+  $('.paper-result').textContent=`اختيار الإجابة: ${number.format(score)} من ${number.format(currentQuestions.length)}. عدد إجاباتك ${number.format(answered)}. راجع الكتابة بنفسك وفق النموذج والمعايير؛ درجتها منفصلة.`;
 }
 function bindEvents(){
   $('#filterRow').addEventListener('click',event=>{const button=event.target.closest('[data-filter]');if(button){activeFilter=button.dataset.filter;renderFilters();renderLessons();$(`[data-filter="${activeFilter}"]`).focus();}});
@@ -120,7 +150,7 @@ function bindEvents(){
   $('#themeToggle').addEventListener('click',()=>{state.theme=state.theme==='dark'?'light':'dark';applyTheme();saveState();});
   $('#dialogClose').addEventListener('click',closeLesson);
   $('#lessonDialog').addEventListener('click',event=>{if(event.target===$('#lessonDialog')){const rect=$('#lessonDialog').getBoundingClientRect();if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)closeLesson();}});
-  $('#lessonDialog').addEventListener('close',()=>{if(/^#(lesson|paper)-/.test(location.hash))history.replaceState(null,'','#library');currentLesson=null;currentPaper=null;currentQuestions=[];const target=focusBeforeDialog?.isConnected?focusBeforeDialog:focusReturnSelector?$(focusReturnSelector):$('#continueButton');target?.focus({preventScroll:true});});
+  $('#lessonDialog').addEventListener('close',()=>{if(/^#training(?:-|$)/.test(location.hash))history.replaceState(null,'','#practice');else if(/^#(lesson|paper)-/.test(location.hash))history.replaceState(null,'','#library');currentTraining=null;currentLesson=null;currentPaper=null;currentQuestions=[];const target=focusBeforeDialog?.isConnected?focusBeforeDialog:focusReturnSelector?$(focusReturnSelector):$('#continueButton');target?.focus({preventScroll:true});});
   $('#dialogContent').addEventListener('click',event=>{
     const choice=event.target.closest('[data-choice]');if(choice){answerQuestion(choice);return;}
     const jump=event.target.closest('.lesson-toc a,[data-section-jump]');if(jump){event.preventDefault();$(jump.getAttribute('href'))?.scrollIntoView({block:'start',behavior:'instant'});return;}
@@ -133,10 +163,21 @@ function bindEvents(){
     const complete=event.target.closest('[data-complete]');if(complete){const id=complete.dataset.complete;state.completed=state.completed.includes(id)?state.completed.filter(item=>item!==id):[...state.completed,id];saveState();complete.textContent=state.completed.includes(id)?'أُنجز الدرس ✓':'أنهيت هذا الدرس';complete.setAttribute('aria-pressed',String(state.completed.includes(id)));renderLessons();}
   });
   $('#dialogContent').addEventListener('input',event=>{
+    if(currentTraining&&event.target.id==='trainingDraft'){
+      const entry=trainingProgress[currentTraining.number];
+      entry.draft=event.target.value;
+      entry.checks.fill(false);
+      $$('[data-criterion]').forEach(box=>{box.disabled=!entry.draft.trim();box.checked=false;});
+      saveTraining();return;
+    }
     const note=event.target.closest('[data-note]');if(note){state.notes[note.dataset.note]=note.value;$('.note-status').textContent=saveState()?'حُفظت كتابتك على هذا الجهاز.':'كتابتك موجودة الآن؛ تعذر حفظها على الجهاز.';}
     const paperNote=event.target.closest('[data-paper-note]');if(paperNote&&currentPaper){paperNotes[currentPaper.id]??={};paperNotes[currentPaper.id][paperNote.dataset.paperNote]=paperNote.value;$('.note-status').textContent=savePaperNotes()?'حُفظت مسودتك على هذا الجهاز.':'المسودة موجودة الآن؛ تعذر حفظها على الجهاز.';}
   });
   $('#dialogContent').addEventListener('change',event=>{
+    if(currentTraining&&event.target.matches('[data-criterion]')){
+      trainingProgress[currentTraining.number].checks[Number(event.target.dataset.criterion)]=event.target.checked;
+      saveTraining();return;
+    }
     if(event.target.matches('[data-grammar-operator],[data-grammar-number]'))$('.grammar-output').innerHTML=grammarOutput($('[data-grammar-operator]').value,$('[data-grammar-number]').value);
     if(event.target.matches('[data-sequence]')){$('.sequence-preview').innerHTML=sequencePreview($$('[data-sequence]').map(select=>select.value));$('.sequence-feedback').textContent='تغير ترتيب المقاطع؛ اختبر الترابط بعد التعديل.';delete $('.sequence-feedback').dataset.state;}
     if(event.target.matches('[data-classify]')){const row=event.target.closest('.classify-item');delete row.dataset.state;$('.classify-feedback',row).textContent='';$('.activity-result').textContent='غيّرت إحدى الروابط؛ افحصها مجددًا.';}
@@ -148,6 +189,8 @@ function bindEvents(){
   window.addEventListener('hashchange',routeFromHash);
 }
 function routeFromHash(){
+  const training=location.hash.match(/^#training(?:-([0-9]+))?$/);
+  if(training){openTraining(Number(training[1]));return;}
   const match=location.hash.match(/^#(lesson|paper)-(.+)$/);
   if(!match){if($('#lessonDialog').open)closeLesson();return;}
   try{const id=decodeURIComponent(match[2]);if(match[1]==='lesson'&&currentLesson?.id!==id)openLesson(id,false);else if(match[1]==='paper'&&currentPaper?.id!==id)openPaper(id,false);}catch{}
