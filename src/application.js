@@ -45,6 +45,7 @@ function openTraining(n){
     const chosen=q.choices.findIndex(c=>c.text===progress.answers[i]);
     if(chosen>=0)answerQuestion($('[data-question="'+i+'"] [data-choice="'+chosen+'"]'),true);
   });
+  if(currentTraining)addFilmLink(6,n);
   showDialog();
 }
 function renderFilters(){
@@ -74,6 +75,9 @@ function openLesson(id,updateUrl=true){
   const lesson=lessons.find(item=>item.id===id);if(!lesson)return;
   currentTraining=null;currentLesson=lesson;currentPaper=null;currentQuestions=lesson.questions;
   $('#dialogContent').innerHTML=lessonMarkup(lesson,state,sourceUrl);
+  const no=lessons.indexOf(lesson)+1,first=[1,6,14,20,22];
+  const slot=first.findLastIndex(x=>x<=no);
+  addFilmLink(slot+1,no-first[slot]+1);
   if(lesson.id==='abrogators')$('#lesson-activity').insertAdjacentHTML('afterend',workbenchMarkup());
   if(lesson.id==='artistic-unity')$('#lesson-activity').insertAdjacentHTML('afterend',cohesionMarkup());
   if(lesson.id==='poetic-experience')$('#lesson-activity').insertAdjacentHTML('afterend',lensMarkup());
@@ -185,10 +189,41 @@ function bindEvents(){
   $('#continueButton').addEventListener('click',()=>openLesson((lessons.find(lesson=>!state.completed.includes(lesson.id))||lessons[0]).id));
   $('#surpriseLesson').addEventListener('click',()=>openLesson(lessons[Math.floor(Math.random()*lessons.length)].id));
   $('#reviewStart').addEventListener('click',startReview);$('#reviewPanel').addEventListener('click',answerReview);
-  document.addEventListener('keydown',event=>{if(event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable&&!$('#lessonDialog').open){event.preventDefault();$('#searchInput').focus();}});
+  document.addEventListener('keydown',event=>{if(!$('#main').hidden&&event.key==='/'&&!event.ctrlKey&&!event.metaKey&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)&&!document.activeElement.isContentEditable&&!$('#lessonDialog').open){event.preventDefault();$('#searchInput').focus();}});
+  $('.skip-link').addEventListener('click',e=>{if(!$('#film-view').hidden){e.preventDefault();$('#film-view').focus();}});
   window.addEventListener('hashchange',routeFromHash);
 }
+function addFilmLink(n,l){
+  const link=document.createElement('a');
+  link.href='#film-'+n+'-'+l;
+  link.className='film-entry in-chapter';
+  link.textContent='▶ شاهد هذا الجزء في الفيلم';
+  ($('#dialogTitle')||$('#dialogContent')).after(link);
+}
+let disposeFilm,revision=0;
+const screenStorage={
+  read(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback;}catch{return fallback;}},
+  write(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch{}}
+};
 function routeFromHash(){
+  const screen=$('#film-view'),id=++revision;
+  const movie=location.hash.match(/^#film(?:s|-(\d+)(?:-(\d+))?)$/);
+  disposeFilm?.();disposeFilm=null;
+  screen.replaceChildren();screen.hidden=!movie;
+  $('#main').hidden=!!movie;
+  $('.site-footer').hidden=!!movie;
+  $('.skip-link').href=movie?'#film-view':'#main';
+  if(movie){
+    closeLesson();
+    screen.textContent='تجهيز قاعة مِداد…';
+    import('./cinema/player.js').then(({openCinema})=>{
+      if(id!==revision)return;
+      disposeFilm=openCinema(screen,Number(movie[1]),Number(movie[2]),screenStorage);
+      screen.focus({preventScroll:true});window.scrollTo({top:0,behavior:'instant'});
+    }).catch(()=>{if(id===revision)screen.textContent='تعذّر تحميل الأفلام. تحقّق من الاتصال وأعد فتح الصفحة.';});
+    return;
+  }
+  if(/^#(?:library|top|method|practice|about|main)$/.test(location.hash))$(location.hash)?.scrollIntoView({block:'start',behavior:'instant'});
   const training=location.hash.match(/^#training(?:-([0-9]+))?$/);
   if(training){openTraining(Number(training[1]));return;}
   const match=location.hash.match(/^#(lesson|paper)-(.+)$/);

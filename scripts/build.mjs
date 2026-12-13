@@ -41,5 +41,5 @@ async function collect(directory, prefix = "") {
 await collect(output);
 const sourceFingerprint = createHash("sha256").update(JSON.stringify(manifest)).digest("hex");
 const {version}=JSON.parse(await readFile(path.join(project,'package.json'),'utf8'));
-await writeFile(path.join(output, "release.json"), JSON.stringify({ name: "Midad Arabic Learning", version, sourceFingerprint, files: manifest }, null, 2) + "\n");
+await writeFile(path.join(output, "release.json"), JSON.stringify({ name: "Midad Arabic Learning", version, commit: process.env.GITHUB_SHA || spawnSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).stdout?.trim() || null, run_id: process.env.GITHUB_RUN_ID || null, sourceFingerprint, files: manifest }, null, 2) + "\n");
 process.stdout.write(`بُنيت نسخة مِداد في dist/ (${Object.keys(manifest).length} ملفًا، بصمة ${sourceFingerprint.slice(0, 16)}).\n`);

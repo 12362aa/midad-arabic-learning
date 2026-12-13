@@ -1,5 +1,9 @@
 # مِداد — خريطة التنفيذ
 
+## قاعة مِداد 1.2.0
+
+تدخل عبر `#films` أو `#film-N` للاستئناف و`#film-N-L` لبداية الدرس المحلي داخل الفيلم. دخول كسول من src/application.js مع إيقاف الصوت والرسم عند الخروج. خريطة الإنتاج تحت src/cinema. ينشئ films.js الأزمنة من content.js وtraining.js، ويدير player.js المشغّل مع screen.css. يركّب frame.js لوحات ink وpoetry وprose وgrammar وdesk. يربط cues.js الحدث بملف من palette.js ويدير sound.js التوقيت. تحفظ اختبارات cinema وcinema-sound مطابقة المصدر والإجابة والصوت وتتابع المشاهد. ملفات الفيديو المستقلة الخاصة بالمشاهدة دون الشبكة خارج مستودع الموقع.
+
 ## 13 ديسمبر 2026 — دفتر التطبيق في مِداد 1.1.1
 
 - نُشر [الدفتر](https://12362aa.github.io/midad-arabic-learning/#training) من 872a7aa ونجح [تشغيل Pages](https://github.com/12362aa/midad-arabic-learning/actions/runs/49087924249). تطابقت ملفات الرابط العام 30/30 مع بناء أرشيف Git النظيف وبصمة f32e2f0ca5d5ea5f6e9c5b122b261ffc1db2455ec163d01eb05d69c7361031c8. أعيدت اختبارات Brave المذكورة أدناه على الرابط العام ونجحت بالمقاسات الثلاثة.

@@ -9,6 +9,7 @@
   <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./src/reading-ui.css">
+  <link rel="stylesheet" href="./src/cinema/screen.css">
   <script type="module" src="./src/app.js"></script>
 </head>
 <body>
@@ -19,7 +20,7 @@
       <span><b>مِداد</b><small>مختبر اللغة العربية</small></span>
     </a>
     <nav class="top-links" aria-label="التنقل الرئيسي">
-      <a href="#library">المكتبة</a><a href="#practice">المراجعة</a><a href="#method">طريقة الدراسة</a><a href="#about">عن مِداد</a>
+      <a href="#library">المكتبة</a><a href="#films">الأفلام</a><a href="#practice">المراجعة</a><a href="#method">طريقة الدراسة</a><a href="#about">عن مِداد</a>
     </nav>
     <button class="theme-toggle" id="themeToggle" type="button" aria-label="تبديل المظهر">◐ <span>المظهر</span></button>
   </header>
@@ -32,6 +33,7 @@
         <p class="hero-lead">اقرأ النص بعينٍ فاحصة، واكتشف كيف تصنع الكلمة فكرةً وصورةً وأثرًا.</p>
         <div class="hero-actions">
           <a class="button button-dark" href="#library">ابدأ من المكتبة <span aria-hidden="true">←</span></a>
+          <a class="button film-entry" href="#films">▶ قاعة الأفلام</a>
           <button class="button button-text" id="surpriseLesson" type="button">افتح درسًا عشوائيًا</button>
         </div>
         <div class="hero-stats" aria-label="محتوى مِداد">
@@ -108,6 +110,7 @@
     </section>
   </main>
 
+  <main id="film-view" hidden tabindex="-1" aria-label="قاعة أفلام مِداد"></main>
   <dialog id="lessonDialog" class="lesson-dialog" aria-labelledby="dialogTitle">
     <div class="dialog-frame"><button class="dialog-close" id="dialogClose" type="button" aria-label="إغلاق النافذة">×</button><div class="dialog-content" id="dialogContent"></div></div>
   </dialog>
