@@ -4,7 +4,7 @@ import {lessons} from '../src/content.js';
 import {trainings} from '../src/training.js';
 import {days,printed} from '../src/cinema/days.js';
 import {films} from '../src/cinema/films.js';
-import {renderer} from '../src/cinema/frame.js';
+import {renderer,pageRows} from '../src/cinema/frame.js';
 
 const categories = ['القراءة', 'الأدب الشعري', 'الأدب النثري', 'البلاغة والنقد', 'التدريبات اللغوية'];
 const all = films.flatMap(f => f.scenes);
@@ -195,4 +195,21 @@ test('سيرة الأيام بجزأيها تتصل بالفيلم وأرقام 
   assert.equal(reel.at(-3).choices.filter(c=>c.correct).length,1);
   assert.ok(reel.at(-2).writing&&reel.at(-1).model);
  });
+});
+
+test('long references keep whole page ranges and their order on two rows', () => {
+  const split = [];
+  for (const film of films) for (const scene of film.scenes) {
+    if (scene.story) continue;
+    const rows = pageRows(scene.pages);
+    assert.equal('ص ' + rows.join('، '), scene.pages);
+    if (rows.length > 1) {
+      assert.equal(rows.length, 2);
+      for (const row of rows) assert.ok(row.length <= 18);
+      split.push([film.number,scene.id]);
+    }
+  }
+  assert.equal(split.length, 20);
+  assert.ok(split.every(([film]) => film === 5));
+  assert.deepEqual(pageRows('ص ٢٠٥، ٢١٠–٢١١، ٢١٤–٢١٥، ٢١٩–٢٢٢'), ['٢٠٥، ٢١٠–٢١١','٢١٤–٢١٥، ٢١٩–٢٢٢']);
 });

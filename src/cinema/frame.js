@@ -13,6 +13,22 @@ function seal(g,x,y,t,r=31,color=rust){
  for(const z of [r,r-4]){g.lineWidth=z===r?2:1;g.strokeStyle=color;g.beginPath();g.arc(0,0,z,0,Math.PI*2);g.stroke()}
  label(g,t,0,3,25,color,1.65*r);g.restore();
 }
+// Keep each range together. The next column starts at x=288.
+export function pageRows(pages) {
+ const groups = ar(pages).replace(/^ص\s+/, '').split(/،\s*/);
+ if (groups.length < 3 || pages.length <= 20) return [groups.join('، ')];
+ const mid = Math.floor(groups.length / 2);
+ return [groups.slice(0, mid).join('، '), groups.slice(mid).join('، ')];
+}
+function reference(g,s){
+ if(s.story) return label(g,s.pages,53,669,26,cream,220,'left');
+ const rows=pageRows(s.pages);
+ if(rows.length===1) return label(g,ar(s.pages).replace('ص ','ص \u2066')+'\u2069',53,669,26,cream,220,'left');
+ for(const [i,row] of rows.entries()){
+  const numbers=row.split('، ').map(range=>'\u2066'+range+'\u2069').join('، ');
+  label(g,'ص '+numbers,269,654+i*28,23,cream,224,'right');
+ }
+}
 function cover(g,f){
  const bg=decks[f.number-1],fade=g.createLinearGradient(0,0,1280,720);
  fade.addColorStop(0,bg);fade.addColorStop(1,'#10191e');
@@ -126,7 +142,7 @@ export async function renderer(canvas,f){
    strip(g,smooth(p,.01,.98),tint,844,232,360);
    block(g,s.text,844,248,366,354,32,ink,clip((p-.02)*1.08),'right',s.warning?700:400);
   }
-  label(g,s.story?s.pages:ar(s.pages).replace('ص ','ص \u2066')+'\u2069',53,669,26,cream,220,'left');
+  reference(g,s);
   label(g,tag,1228,668,29,brass,276,'right');
   const marker=s.intro?'بداية  '+s.heading:s.quiz&&s.sorting?'استدلّ من الشاهد':s.quiz?s.topic:s.example?s.topic:s.heading;
   const spoken=s.story&&!externalCaption&&dialogueAt(s,p)?.line;
