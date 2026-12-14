@@ -207,7 +207,8 @@ const screenStorage={
 };
 function routeFromHash(){
   const screen=$('#film-view'),id=++revision;
-  const movie=location.hash.match(/^#film(?:s|-(\d+)(?:-(\d+))?)$/);
+  const daysLocation=location.hash.match(/^#days-(\d+)$/);
+  const movie=daysLocation||location.hash.match(/^#film(?:s|-(\d+)(?:-(\d+))?)$/);
   disposeFilm?.();disposeFilm=null;
   screen.replaceChildren();screen.hidden=!movie;
   $('#main').hidden=!!movie;
@@ -216,6 +217,14 @@ function routeFromHash(){
   if(movie){
     closeLesson();
     screen.textContent='تجهيز قاعة مِداد…';
+    if(daysLocation){
+      import('./cinema/story-reader.js').then(({readChapter})=>{
+        if(revision!==id)return;
+        disposeFilm=readChapter(screen,Number(daysLocation[1]));
+        screen.focus({preventScroll:true});window.scrollTo(0,0);
+      }).catch(()=>{if(id===revision)screen.textContent='تعذّر فتح الفصل. حاول بعد التحقق من الاتصال.'});
+      return;
+    }
     import('./cinema/player.js').then(({openCinema})=>{
       if(id!==revision)return;
       disposeFilm=openCinema(screen,Number(movie[1]),Number(movie[2]),screenStorage);

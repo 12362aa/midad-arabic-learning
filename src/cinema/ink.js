@@ -45,17 +45,15 @@ function fit(g,t,w,h,max,weight){
 export function block(g,t,x,y,w,h,max,color,p,align='right',weight=700,mark='#e7ba6959',nib=false){
  const {lines,size}=fit(g,t,w,h,max,weight);
  const dy=size*1.52,top=y+(h-dy*lines.length)*.5,phase=clip(p??0)*lines.length;
- let tip;
  for(const [i,txt] of lines.entries()){
-  g.font=weight+' '+size+'px Tajawal';
-  const wide=Math.min(w,g.measureText(txt).width),right=align==='right'?x+w:x+(w+wide)/2,cy=top+(i+.56)*dy;
-  if(p!=null&&phase>=i){
-   const amt=clip(phase-i),xx=right-wide*amt;
-   rect(g,xx,cy+.13*size,wide*amt,size*.39,mark,4);
-   if(phase<i+1)tip=[xx,cy+size*.46];
+  const cy=top+(i+.55)*dy;
+  if(p!=null&&phase>=i&&phase<i+1){
+   const amt=clip(phase-i);
+   // Keep the guide in the outer margin, clear of Arabic marks and descenders.
+   rect(g,x+w+5,cy-size*.48,4,size*(.22+.82*amt),mark.slice(0,7),2);
+   if(nib)rect(g,x+w+3,cy+size*(.82*amt-.26),8,8,color,4);
   }
   label(g,txt,align==='right'?x+w:x+w/2,cy,size,color,w,align,weight);
  }
- if(tip&&nib)pen(g,...tip,.47,-1.68);
  return size;
 }

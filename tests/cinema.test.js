@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {lessons} from '../src/content.js';
 import {trainings} from '../src/training.js';
+import {days,printed} from '../src/cinema/days.js';
 import {films} from '../src/cinema/films.js';
 import {renderer} from '../src/cinema/frame.js';
 
@@ -19,12 +20,12 @@ const chapters = films.flatMap(f => {
 });
 
 test('تأخذ بدايات الأفلام الطالب إلى الدرس أو التدريب الصحيح بالترتيب الكامل', () => {
-  assert.deepEqual(films.map(f => f.number), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(films.map(f => f.number), [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(lessons.length, 29);
   assert.equal(trainings.length, 21);
   assert.deepEqual(all.filter(s => s.intro).map(s => s.key), [
     ...lessons.map(l => l.id),
-    ...trainings.map(t => 'training-' + t.number)
+    ...trainings.map(t => 'training-' + t.number), ...days.map((_,i) => 'days-'+(i+1))
   ]);
   for (const {f, entry, training, index, scenes} of chapters) {
     const key = training ? 'training-' + entry.number : entry.id;
@@ -77,7 +78,7 @@ test('كل محور له شرح متدرج وشواهد بتفسيرها وتن�
       assert.deepEqual(seq.filter(s => s.quiz).map(s => s.question), questions.map(q => q.id));
     }
   }
-  assert.equal(all.filter(s => s.live).length, lessons.flatMap(l => l.sections).length);
+  assert.equal(all.filter(s => s.live && !s.story).length, lessons.flatMap(l => l.sections).length);
   assert.equal(all.filter(s => s.example).length, lessons.flatMap(l => l.sections.flatMap(p => p.examples)).length);
 });
 
@@ -145,6 +146,7 @@ test('يبقى التعليل مخفيًا حتى منتصف الوقفة في �
     measureText: text => ({width: text.length}),
     createLinearGradient: () => ({addColorStop: noop}),
     beginPath: noop, roundRect: noop, moveTo: noop, lineTo: noop, arc: noop, fillRect: noop,
+    resetTransform: noop,
     save: noop, restore: noop, drawImage: noop, fill: noop, stroke: noop, rotate: noop, translate: noop, scale: noop
   };
   const canvas = {getContext: () => g};
@@ -173,4 +175,24 @@ test('يبقى التعليل مخفيًا حتى منتصف الوقفة في �
       }
     }
   }
+});
+
+test('سيرة الأيام بجزأيها تتصل بالفيلم وأرقام النسخة الرسمية والمراجعة',()=>{
+ const f=films.at(-1);
+ assert.equal(days.length,22);
+ assert.equal(new Set(days.map(d=>d.title)).size,22);
+ days.forEach((d,i)=>{
+  const reel=f.scenes.filter(s=>s.lesson===i+1);
+  assert.equal(d.part,1+Math.floor(i/11));
+  assert.equal(d.number,i%11+1);
+  assert.equal(d.pdf,printed[i]+7);
+  assert.equal(f.link(i+1),'#days-'+(i+1));
+  assert.ok(reel[0].intro && reel[0].heading===d.title);
+  assert.ok(d.scenes.length>=5);
+  assert.deepEqual(reel.filter(s=>s.story).map(s=>s.text),d.scenes.map(s=>s.text));
+  for(const s of d.scenes)assert.ok(['canal','field','alley','night','house','azhar','book','study','train','letter'].includes(s.motif));
+  assert.equal(reel.at(-3).answer,d.quiz.options[d.quiz.correct]);
+  assert.equal(reel.at(-3).choices.filter(c=>c.correct).length,1);
+  assert.ok(reel.at(-2).writing&&reel.at(-1).model);
+ });
 });

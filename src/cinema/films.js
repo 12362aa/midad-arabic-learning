@@ -1,5 +1,7 @@
+import {days,partTitle} from './days.js';
 import {lessons} from '../content.js';
 import {trainings} from '../training.js';
+import {daysDialogue} from './days-dialogue.js';
 
 const reels=[
  ['القراءة','من قرار صغير في حديقة إلى رحلة البيروني. تتبّع القرائن التي يبني بها الكاتب حجّته.',1,5,'#b16439'],
@@ -59,4 +61,23 @@ function make([title,description,first,last,accent],index) {
  }
  return {number,title,description,accent,scenes,duration,link:lesson=>training?'#'+keys[lesson-1]:'#lesson-'+keys[lesson-1]};
 }
-export const films=reels.map(make);
+function memoir(){
+ const scenes=[];
+ let duration=0;
+ days.forEach((c,i)=>{
+  const lesson=i+1,key='days-'+lesson;
+  const base={lesson,key,unit:lesson,heading:c.title,pages:c.ref,section:c.part,step:0,topic:partTitle(c.part)+' · الفصل '+arabic(c.number)};
+  function add(tag,text,extra,d=reading(text,11)){
+   scenes.push({...base,tag,text,...extra,id:scenes.length,start:duration,d});duration+=d;
+  }
+  c.scenes.forEach(({topic,text,motif},step)=>add(step?topic:base.topic,text,{topic,step,motif,story:true,discussion:true,intro:step===0,live:true,dialogue:daysDialogue[lesson]?.[step]??[]},reading(text,11)+1));
+  const {q,correct,options,reason}=c.quiz;
+  const choices=options.map((text,k)=>({text,correct:k===correct,why:k===correct?reason:'قارن هذا الاختيار بالدليل المبيّن مع الإجابة الصحيحة.'}));
+  const points=choices.map(x=>x.why),answer=options[correct];
+  add('اختبر فهمك',q,{quiz:true,question:key+'-q',choices,points,correct,answer},2*Math.max(reading(q+' '+options.join(' '),10),reading(reason+' '+answer,10)));
+  add('جرّب الكتابة',c.prompt,{writing:true,topic:'اكتب إجابتك أولًا'});
+  add('نموذج كتابة',c.model,{model:true,context:c.prompt,topic:'صياغة ممكنة'},reading(c.model,12)+2);
+ });
+ return {number:7,title:'الأيام',description:'من ذاكرة القرية إلى حلقات الأزهر. اقرأ سيرة طه حسين في جزأيها، وتتبع أثر كل موقف في الصبي.',accent:'#537797',scenes,duration,link:lesson=>'#days-'+lesson};
+}
+export const films=[...reels.map(make),memoir()];

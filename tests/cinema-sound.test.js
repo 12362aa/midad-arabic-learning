@@ -4,7 +4,7 @@ import {createHash} from 'node:crypto';
 import {readFileSync,readdirSync} from 'node:fs';
 import {films} from '../src/cinema/films.js';
 import {cues} from '../src/cinema/cues.js';
-import {palette,pickSound} from '../src/cinema/palette.js';
+import {palette,pickSound,soundRole} from '../src/cinema/palette.js';
 import {effect as poetry} from '../src/cinema/poetry.js';
 import {effect as prose} from '../src/cinema/prose.js';
 import {effect as grammar} from '../src/cinema/grammar.js';
@@ -82,7 +82,7 @@ test('المؤثرات مرتبة بلا تداخل ومحصورة في مشاه
     if(scene.quiz) assert.ok(cue.start>=scene.start+scene.d/2,ref);
     if(previous){
       assert.ok(previous.film<cue.film ||
-        (previous.film===cue.film && previous.scene<cue.scene && previous.end<=cue.start),ref);
+        (previous.film===cue.film && previous.scene<=cue.scene && previous.end+.45<=cue.start),ref);
     }
     assert.notEqual(last.get(clip.key),cue.file,ref);
     last.set(clip.key,cue.file);
@@ -91,42 +91,91 @@ test('المؤثرات مرتبة بلا تداخل ومحصورة في مشاه
   assert.deepEqual([...last.keys()].sort(),Object.keys(palette).sort());
 });
 
-// The exercise book illustrates each passage individually rather than using
-// the page turn of the other five films.
-const passageKeys='paper metal wood cloth wood paper metal glass wood cloth paper paper metal cloth wood paper paper cloth water paper quill'.split(' ');
-const passageTimes=[.46,.35,.49,.32,.67,.36,.48,.47,.34,.51,.44,.52,.24,.53,.45,.37,.55,.58,.56,.62,.82];
-const symbolicPassages=new Set([2,7,8,13,15,17,21]);
-function expected(scene,film){
-  if(scene.passage) return [passageKeys[scene.unit-1],null,passageTimes[scene.unit-1]];
-  if(scene.live) return (scene.unit<=13?poetry:scene.unit<=21?prose:grammar)(scene);
-  if(scene.intro) return ['page',null,.07];
-  if(scene.writing) return ['quill',null,.15];
-  if(scene.rubric) return ['stamp',null,.42/scene.rubric.length];
-  if(scene.example && scene.section%3===1) return ['quill',null,.28];
-  if(scene.sorting && scene.step===0) return ['stamp',null,.55];
-  if(scene.model && film.number===6) return ['quill',null,.18];
-}
+const inScene=(number,s)=>cues.filter(e=>e.film===number&&e.scene===s.id);
 
-test('توافق المشاهد مع الحركات المعلنة واختيار الصوت والتمييز بين التسجيل والتمثيل',()=>{
-  let index=0;
-  for(const film of films){
-    for(const scene of film.scenes){
-      const effect=expected(scene,film);
-      if(!effect)continue;
-      const [key,label,at]=effect;
-      const cue=cues[index++];
-      const ref=[film.title,scene.heading,scene.id].join('/');
-      assert.ok(cue && cue.film===film.number && cue.scene===scene.id,ref);
-      if(label)assert.equal(cue.label,label,ref);
-      const clip=byFile.get(cue.file);
-      assert.equal(clip.key,key,ref);
-      const samples=palette[key].map((_,i)=>pickSound(key,cue.label,i));
-      const selected=samples.find(s=>s.file===cue.file);
-      assert.ok(selected,ref);
-      assert.equal(cue.real,scene.passage && symbolicPassages.has(scene.unit)?false:selected.real,ref);
-      const start=scene.start+Math.min(scene.d-clip.d-.03,scene.d*at);
-      assert.ok(Math.abs(cue.start-start)<.000051,ref);
-    }
+test('كل مؤثر يطابق تسجيلًا من بنك الفعل ويدور الاختيار على التسجيلات المتاحة له',()=>{
+ const counts=new Map();
+ for(const cue of cues){
+  const clip=byFile.get(cue.file);
+  const role=soundRole(clip.key,cue.label);
+  const i=counts.get(role)??0;
+  const selected=pickSound(clip.key,cue.label,i);
+  assert.equal(selected.file,cue.file,cue.label);
+  assert.ok(!cue.real||selected.real,cue.label);
+  counts.set(role,i+1);
+ }
+ assert.deepEqual([...new Set(cues.map(c=>c.file))].sort(),[...byFile.keys()].sort());
+});
+
+test('توقيت الحركة في الحديقة وعلى الرقعة وفي النول والساعة وجهاز التسجيل',()=>{
+ const cases=[
+  [1,1,1,[['stone-gravel',.12],['stone-gravel',.34],['leaf-branch',.57],['birds-call',.8]]],
+  [1,1,2,[['wood-piece',.29],['wood-piece',.65]]],
+  [1,4,4,[['wood-creak',.24],['water-river',.59]]],
+  [1,5,2,[['metal-chain',.42],['metal-chain',.72]]],
+  [2,7,4,[['machine-propeller',.33],['water-wave',.69]]],
+  [3,16,3,[['clock-tick',.32],['water-wave',.70]]],
+  [6,2,1,[['clock-tick',.28],['clock-tick',.79]]],
+  [6,3,1,[['machine-loom',.23],['cloth-fabric',.44],['machine-loom',.65]]],
+  [6,7,1,[['machine-reel',.18],['machine-reel',.72]]],
+  [6,8,1,[['machine-switch',.466],['paper-rustle',.65]]]
+ ];
+ for(const [n,unit,section,acts] of cases){
+  const s=films[n-1].scenes.find(s=>s.unit===unit&&s.section===section&&(n===6?s.passage:s.live));
+  const events=inScene(n,s);
+  assert.equal(events.length,acts.length,s.heading);
+  for(const [i,[type,at]] of acts.entries()){
+   const e=events[i];
+   assert.ok(e.file.startsWith(type),type+' '+e.file);
+   assert.ok(Math.abs(e.start-s.start-s.d*at)<.000051,e.label);
   }
-  assert.equal(index,cues.length);
+ }
+});
+
+test('تقع المؤثرات على الحركات في أفلام القراءة والأدب واللغة والكتابة والتدريب',()=>{
+ for(const film of films){
+  const es=cues.filter(e=>e.film===film.number);
+  const times=[0,...es.flatMap(e=>[e.start,e.end]),film.duration];
+  for(let i=1;i<times.length;i+=2)assert.ok(times[i]-times[i-1]<55,film.title+' '+times[i]);
+  assert.ok(new Set(es.map(e=>e.file)).size>=45,film.title);
+  for(const s of film.scenes){
+   const sounds=inScene(film.number,s);
+   const ref=film.title+' '+s.heading+' '+s.id;
+   if(s.discussion||s.intro||s.model||s.writing||s.quiz||s.passage)assert.ok(sounds.length,ref);
+   if(s.rubric)assert.equal(s.rubric.length,sounds.length,ref);
+   if(s.quiz&&!s.sorting)assert.ok(sounds.every(e=>!e.real),ref);
+   if(s.sorting)assert.ok(sounds.some(e=>e.real&&e.file.startsWith('stamp-')),ref);
+   if(s.writing){
+    assert.ok(sounds.length>=2&&sounds.every(e=>e.real&&e.file.startsWith('quill-')),ref);
+    assert.ok(sounds[0].start-s.start<s.d*.25&&sounds[1].start-s.start>=s.d*.5,ref);
+   }
+   if(s.live&&!s.story){
+    const primary=(s.unit<14?poetry:s.unit<22?prose:grammar)(s);
+    // Protect the original connection to the renderer's first pass, except
+    // for the explicitly rescored shots whose actions now use other props.
+    const rescored=new Set(['1.1','1.2','1.4','2.2','2.3','3.2','3.5','4.1','4.3','4.4','5.2','5.3','5.4','6.2','7.3','7.4','8.1','8.4','9.2','9.4','11.6','12.6','13.2','13.4','13.6','16.3','17.4','19.2','20.3']);
+    if(!rescored.has(s.unit+'.'+s.section)){
+     const [key,label,at]=primary;
+     const cue=sounds.find(e=>e.label===label);
+     assert.ok(cue,ref);
+     assert.equal(byFile.get(cue.file).key,key,ref);
+     assert.ok(Math.abs(cue.start-s.start-s.d*at)<.000051,ref);
+    }
+   }
+  }
+ }
+});
+
+test('تتوافق أصوات الأيام مع الفعل داخل كل فصل من الجزأين',()=>{
+ const f=films[6],scenes=f.scenes.filter(s=>s.story);
+ assert.equal(new Set(scenes.map(s=>s.lesson)).size,22);
+ for(const s of scenes){
+  const events=inScene(7,s);
+  assert.ok(events[0].real,s.heading);
+  assert.ok(events.every(c=>c.real||c.file.startsWith('string-')),s.heading);
+ }
+ for(const [n,k,prefix] of [[1,1,'stone-gravel'],[1,2,'string-pluck'],[1,3,'water-drop'],[1,4,'cloth-fabric'],[2,4,'water-wave'],[10,1,'metal-train'],[12,3,'wood-creak'],[15,1,'wood-knock'],[16,2,'metal-coin'],[17,5,'stamp-'],[22,8,'quill-writing']]){
+  const s=scenes.find(s=>s.lesson===n&&s.step===k);
+  assert.ok(inScene(7,s).some(c=>c.file.startsWith(prefix)),s.heading+' '+prefix);
+ }
 });

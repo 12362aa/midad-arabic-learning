@@ -1,7 +1,9 @@
+import {reader} from './reader.js';
 import {films} from './films.js';
 import {renderer} from './frame.js';
 import {soundtrack} from './sound.js';
 import {cues} from './cues.js';
+import {dialogueAt,voiceEvents,adjacentStory} from './dialogue-voice.js';
 
 const ar=n=>String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]);
 const pad=n=>String(n).padStart(2,'0');
@@ -10,7 +12,7 @@ const safe=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAl
 const prose=t=>safe(t);
 const fold=t=>t.normalize('NFKC').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[−–]/g,'-').replace(/[\s^]/g,'').replace(/·/g,'.').replace(/[\u064b-\u065fـ\[\]]/g,'').replace(/[إآأ]/g,'ا').replace(/ى/g,'ي').toLowerCase();
 const intros=f=>f.scenes.filter(s=>s.intro);
-const lessonCount=f=>f.number===4?'درسان':ar(intros(f).length)+(f.number===6?' تدريبًا':' دروس');
+const lessonCount=f=>f.number===4?'درسان':ar(intros(f).length)+(f.number===7?' فصلًا':f.number===6?' تدريبًا':' دروس');
 const position=n=>'midad-cinema-time-'+n;
 const ids=films.map(f=>f.title);
 const anchor=(f,lesson)=>'#film-'+f.number+(lesson?'-'+lesson:'');
@@ -30,7 +32,7 @@ function hall(root,storage){
      <path d="M276 35Q216 13 147 45V133Q222 99 276 117Z" fill="#e8d7a8"/>
      <g stroke="#7e4735" stroke-width="2" fill="none"><path d="M36 55Q80 45 116 63M36 68Q77 60 116 75M36 81Q98 77 116 88M243 51Q204 46 165 61M243 65Q193 59 165 74M243 78Q199 72 165 87"/></g>
      <path class="pen-stroke" d="M88 102Q138 26 11 5Q40 65 89 71L107 100L50 40Z" fill="#bd6b42"/></svg></header>
-    <div class="reel-band"><b>أفلام مِداد</b><span>٢٩ وحدة و٢١ تدريبًا · ${ar(films.flatMap(f=>f.scenes).filter(s=>s.quiz).length)} وقفة سؤال</span></div>
+    <div class="reel-band"><b>أفلام مِداد</b><span>٢٩ وحدة و٢١ تدريبًا وقصة الأيام · ${ar(films.flatMap(f=>f.scenes).filter(s=>s.quiz).length)} وقفة سؤال</span></div>
     <div class="reel-grid">${films.map(f=>{
       const n=f.number,t=time(f);
       return `<a href="${anchor(f)}" class="reel-card" style="--tint:${f.accent}">
@@ -50,13 +52,13 @@ export function openCinema(root,n,lesson,storage){
   const start=chapters[lesson-1],stored=Number(storage.read(position(n),0));
   let t=start?.start??(stored>0&&stored<duration?stored:0);
   const events=cues.filter(e=>e.film===n);
-  const recorded=events.some(e=>e.real);
+  const recorded=events.some(e=>e.real),lines=n===7?voiceEvents(scenes):[];
   const key='midad-cinema-favs-'+n,settings='midad-cinema-prefs';
   const prefs=storage.read(settings,{})||{};
   const rates=[.5,.75,1,1.25,1.5,2];
   let rate=rates.includes(prefs.rate)?prefs.rate:1;
   let mode=['real','off','all'].includes(prefs.mode)?prefs.mode:'all';
-  let hold=!!prefs.hold, repeat=false;
+  let hold=!!prefs.hold, repeat=false, continuous=n===7&&!!prefs.continuous;
   const marks=storage.read(key,[]);
   const saved=new Set(Array.isArray(marks)?marks.filter(i=>scenes[i]):[]);
   const $=s=>root.querySelector(s),get=id=>$('[data-do="'+id+'"]');
@@ -68,15 +70,17 @@ export function openCinema(root,n,lesson,storage){
       <div class="reel-picture" role="group"><div class="reel-crop"><canvas width="1280" height="720" role="img" aria-label="رسم متحرك" aria-describedby="reel-caption"></canvas></div>
         <p class="reel-loading" role="status">تجهيز الحبر والرسوم…</p></div>
       <div class="reel-panel">
+      ${n===7?'<div id="reel-dialogue" class="reel-dialogue" dir="rtl" role="status" aria-live="polite" hidden><b></b><span></span></div>':''}
       <div class="reel-seek" dir="ltr"><bdi id="reel-elapsed"></bdi><div><div class="reel-notches">${chapters.slice(1).map(s=>`<i style="left:${s.start/duration*100}%"></i>`).join('')}</div>
         <input id="reel-time" aria-label="موضع العرض بالثواني" type="range" min="0" max="${duration}" step=".1" value="${t}"></div><bdi>${clock(duration)}</bdi></div>
       <div class="reel-buttons">
         ${button('play','▶ تشغيل','تشغيل')}${button('prev','⟶','المشهد السابق')}${button('again','↻','أعد المشهد')}${button('next','⟵','المشهد التالي')}
         <select id="reel-rate" dir="ltr" aria-label="سرعة العرض">${rates.map(v=>option(v,v+'×')).join('')}</select>
         <select id="reel-audio" aria-label="نوع المؤثرات">${option('all','كل المؤثرات')+option('real','التسجيلات فقط')+option('off','كتم الصوت')}</select>
-        ${button('zoom','تكبير الرسم')}${button('full','⛶','ملء الشاشة')}
+        ${n===7?button('dialogue','صوت الشخصيات')+button('continuous','مشاهدة متصلة'):''}
+        ${button('voice','اسمع النص')}${button('zoom','تكبير الرسم')}${button('full','⛶','ملء الشاشة')}
       </div>
-      <div class="reel-inline">${button('answer','اكشف الإجابة')}<span id="reel-event"></span></div>
+      <div class="reel-inline">${button('answer','اكشف الإجابة')}<span id="voice-status" role="status"></span>${n===7?'<span id="dialogue-status" role="status">حوار تمثيلي بأصوات مولّدة</span>':''}<span id="reel-event"></span></div>
       <div id="reel-caption" dir="rtl"></div>
     <section class="reel-exercise"><div id="reel-ask" hidden></div><p id="reel-feedback" role="status"></p></section>
       <div class="reel-quiet" hidden>يحتوي هذا الفيلم على تمثيل تعليمي فقط. اختَر «كل المؤثرات» لسماعه.</div>
@@ -86,7 +90,7 @@ export function openCinema(root,n,lesson,storage){
     <div class="reel-strip">
       <label><input id="reel-hold" type="checkbox"> توقّف قبل الحل ونموذج الكتابة</label>
       ${button('repeat','تكرار المشهد')}${button('save','☆ احفظ المشهد')}${button('read','تكبير الشرح')}
-      <a id="reel-lesson">افتح في مِداد ←</a>
+      <a id="reel-lesson">${n===7?'اقرأ الفصل':'افتح في مِداد'} ←</a>
     </div>
     <section class="reel-draft" hidden>
       <label for="reel-writing">مسوّدتي · <span></span></label>
@@ -99,16 +103,24 @@ export function openCinema(root,n,lesson,storage){
     <div class="reel-current"><strong></strong> <span></span></div>
     <div class="reel-shelf">
       <div class="reel-tools"><label>ابحث في الفيلم<input type="search" id="reel-find" placeholder="اكتب كلمة من الشرح"></label>
-        <label>عرض<select id="reel-kind">${[['chapters','فهرس الدروس'],['all','كل المشاهد'],['discussion','شرح المحاور'],['warning','تنبيهات'],['writing','مهام الكتابة'],['model','نماذج كتابة'],['example','أمثلة محلولة'],['quiz','أسئلة'],['saved','محفوظاتي']].map(a=>option(...a)).join('')}</select></label></div>
+        <label>عرض<select id="reel-kind">${[['chapters',n===7?'فهرس الفصول':'فهرس الدروس'],['all','كل المشاهد'],['discussion','شرح المحاور'],['warning','تنبيهات'],['writing','مهام الكتابة'],['model','نماذج كتابة'],['example','أمثلة محلولة'],['quiz','أسئلة'],['saved','محفوظاتي']].filter(([v])=>n!==7||!['warning','example'].includes(v)).map(a=>option(...a)).join('')}</select></label></div>
       <div id="reel-list" aria-label="انتقل إلى المشهد"></div>
     </div>
     <details class="reel-help"><summary>عن الرسم والصوت ومفاتيح المشغّل</summary>
-    <p>نظّمت الأفلام شروح مِداد وأمثلتها بحسب ترتيب الكتاب. تشير الصفحات إلى موضع الموضوع في الكتاب، والرسوم والشواهد التدريبية من إعداد مِداد.</p>
+    <p>${n===7?'الأيام حسب كتاب السيرة للثالث الثانوي ٢٠٢٦–٢٠٢٧. تشير الأرقام إلى الصفحات المطبوعة، والرسوم تتخيّل بيئة السيرة.':'نظّمت الأفلام شروح مِداد وأمثلتها بحسب ترتيب الكتاب. تشير الصفحات إلى موضع الموضوع في الكتاب، والرسوم والشواهد التدريبية من إعداد مِداد.'}</p>
+    <p>يوقف «اسمع النص» الفيلم ويقرأ الجزء الظاهر بصوت آلي يقدّمه المتصفّح. يعتمد توفر الصوت العربي على الجهاز، وقد يحتاج إلى الإنترنت.</p>
+    ${n===7?'<p>الحوار في «الأيام» تمثيل تعليمي يعيد صياغة معنى المواقف ولا ينقل عبارات الكتاب حرفيًا. تأتي أصوات الشخصيات المولّدة مع الفيلم وتبقى الترجمة عند الكتم. اختر «مشاهدة متصلة» لعرض اللوحة كاملة وتجاوز وقفات المذاكرة. يمكنك فتح أي سؤال من الفهرس للعودة إلى المذاكرة. يكتم «كتم الصوت» الحوار والمؤثرات معًا.</p>':''}
     <p>اختَر «التسجيلات فقط» لسماع المؤثرات المسجلة. يشمل خيار «كل المؤثرات» أيضًا تمثيلات صوتية تعليمية. يحفظ المتصفّح موضعك وتفضيلاتك على هذا الجهاز عند إتاحة التخزين.</p>
     <p>المسافة للتشغيل والإيقاف. السهمان للتنقّل خمس ثوانٍ، وعند تحديد شريط الزمن ينتقل السهم عُشر ثانية. اضغط <bdi>M</bdi> للكتم و<bdi>F</bdi> لملء الشاشة.</p></details>`;
   const stage=$('.reel-stage'),canvas=$('canvas'),seek=$('#reel-time'),elapsed=$('#reel-elapsed');
   const kind=$('#reel-kind'),find=$('#reel-find'),list=$('#reel-list'),caption=$('#reel-caption');
-  const select=$('#reel-audio'),audio=soundtrack(events,()=>{if(!ctrl.signal.aborted)$('.reel-warning').hidden=false});
+  const select=$('#reel-audio'),audio=soundtrack([...events,...lines],()=>{if(!ctrl.signal.aborted)$('.reel-warning').hidden=false});
+  const stopVoice=reader(get('voice'),$('#voice-status'),caption,'ar-EG',()=>{if(playing)pause()},ctrl.signal);
+  const dialogueOn=n===7&&prefs.dialogue!==false;
+  let playDialogue=dialogueOn;
+  const dialogueButton=n===7?get('dialogue'):null,dialogueStatus=n===7?$('#dialogue-status'):null;
+  const subtitle=$('#reel-dialogue');
+  let lastLine;
   const taskBox=$('.reel-draft'),draft=$('#reel-writing'),draftState=$('#reel-count');
   const tasks=scenes.filter(s=>s.writing),draftId=l=>'midad-draft-'+n+'-'+l;
   const memory=new Map();
@@ -150,12 +162,22 @@ export function openCinema(root,n,lesson,storage){
     ask.innerHTML=!ask.hidden?s.choices.map((c,i)=>'<button type="button" data-choice-film="'+i+'"'+(answer?' disabled':'')+'>'+('أبج'[i])+' · '+prose(c.text)+'</button>').join(''):'';
     $('#reel-feedback').textContent='';
   }
-  let paint,playing=false,frameId=0,origin=performance.now(),from=t,prev=-1,stamp='',lastSaved=-1,lastTick=-100;
+  function renderDialogue(s,p){
+    if(n!==7)return;
+    const line=dialogueAt(s,p)?.line;
+    if(line!==lastLine||subtitle.hidden===!!s.story){
+      subtitle.hidden=!s.story;
+      subtitle.querySelector('b').textContent=line?.speaker||'';
+      subtitle.querySelector('span').textContent=line?.text||(s.story?s.topic:'');
+      lastLine=line;
+    }
+  }
+  let paint,lost=false,playing=false,frameId=0,origin=performance.now(),from=t,prev=-1,stamp='',lastSaved=-1,lastTick=-100;
   let current,pausedAt=-1,lastMode=mode==='off'?'all':mode;
   const where=time=>scenes.findLast(s=>s.start<=time)||scenes[0];
   const now=()=>playing?Math.min(duration,from+(performance.now()-origin)*rate/1000):t;
   const persist=()=>{storage.write(position(n),t);storage.write('midad-cinema-last',n)};
-  const preferences=()=>storage.write(settings,{mode,rate,hold});
+  const preferences=()=>storage.write(settings,{...prefs,mode,rate,hold,...(n===7?{dialogue:playDialogue,continuous}:{})});
   function flag(b,v){get(b).setAttribute('aria-pressed',String(v))}
   function mark(){
     const marked=saved.has(current.id);
@@ -172,14 +194,15 @@ export function openCinema(root,n,lesson,storage){
     const term=fold(find.value.trim());
     const source=kind.value==='chapters'&&!term?chapters:scenes;
     list.innerHTML=source.filter(s=>(['chapters','all'].includes(kind.value)||(kind.value==='saved'?saved.has(s.id):s[kind.value]))&&
-      (!term||fold([s.heading,s.tag,s.topic,s.text,s.context,s.passageText].join(' ')).includes(term))).map(s=>`<button type="button" data-id="${s.id}"><bdi>${clock(s.start)}</bdi>
+      (!term||fold([s.heading,s.tag,s.topic,s.text,s.context,s.passageText,...(s.dialogue||[]).map(l=>l.speaker+" "+l.text)].join(' ')).includes(term))).map(s=>`<button type="button" data-id="${s.id}"><bdi>${clock(s.start)}</bdi>
       <span><b>${safe(s.heading)}</b>${s.intro?'':' · '+safe(s.tag)+'<small>'+prose(s.text)+'</small>'}</span></button>`).join('')||'<p>لا توجد مشاهد مطابقة.</p>';
     highlight();
   }
   function render(){
-    current=where(t);
-    const s=current,p=(t-s.start)/s.d,answer=s.quiz&&p>=.5;
-    paint?.(s,p);
+    current=continuous&&t>=duration?scenes.findLast(s=>s.story):where(t);
+    const s=current,p=Math.min(1,(t-s.start)/s.d),answer=s.quiz&&p>=.5;
+    paint?.(s,p,continuous,true);
+    renderDialogue(s,p);
     const id=s.id+(answer?'a':'q');
     if(id!==stamp){
       stamp=id;
@@ -201,7 +224,7 @@ export function openCinema(root,n,lesson,storage){
       seek.style.setProperty('--played',100*t/duration+'%');
     }
     if(playing){
-      audio.update(t,rate,mode,now);
+      audio.update(t,rate,mode,now,playDialogue);
       if(Math.abs(lastSaved-t)>3){persist();lastSaved=t}
     }
   }
@@ -212,6 +235,7 @@ export function openCinema(root,n,lesson,storage){
     stage.dataset.playing=String(playing);
   }
   function sync(){
+    stopVoice();
     from=t;origin=performance.now();lastTick=-100;audio.reset();
     render();showState();persist();
   }
@@ -220,19 +244,32 @@ export function openCinema(root,n,lesson,storage){
   }
   function seekTo(pos){
     t=Math.max(0,Math.min(duration,pos));pausedAt=-1;
+    if(continuous&&t<duration&&!where(t).story)changeMode(false);
+    if(t===duration&&continuous){finishStory();return}
     if(t===duration)pause();
     sync();
   }
+  function finishStory(){
+    const last=scenes.findLast(s=>s.story);
+    t=last.start+last.d-.01;pause();render();
+    t=duration;seek.value=String(t);elapsed.textContent=clock(t);
+    seek.style.setProperty('--played','100%');persist();showState();
+  }
   function tick(ms){
     if(!playing)return;
-    if(ms-lastTick>=1000/24-1){
-      lastTick=ms;
+    const frame=1000/24,delta=ms-lastTick;
+    if(delta>=frame-.2){
+      lastTick=delta>=2*frame?ms:lastTick+frame;
       const next=now(),s=current,end=s.start+s.d,middle=s.writing?end:s.start+s.d/2;
       if(hold&&(s.quiz||s.writing)&&t<middle&&next>=middle){
         t=middle-.05;pausedAt=s.id;pause();render();return;
       }
       if(repeat&&next>=end){seekTo(s.start)}
-      else{
+      else if(continuous&&next>=end&&!where(next).story){
+        const following=adjacentStory(scenes,s,1);
+        if(following)seekTo(following.start);
+        else{finishStory();return}
+      }else{
         t=next;render();
         if(t>=duration){pause();return}
       }
@@ -240,7 +277,7 @@ export function openCinema(root,n,lesson,storage){
     frameId=requestAnimationFrame(tick);
   }
   function play(){
-    if(!paint)return;
+    if(!paint||lost)return;
     if(playing){pause();return}
     if(mode!=='off')audio.enable();
     if(t>=duration)t=0;
@@ -248,7 +285,7 @@ export function openCinema(root,n,lesson,storage){
     pausedAt=-1;playing=true;sync();frameId=requestAnimationFrame(tick);
   }
   function sound(next){
-    mode=next;select.value=mode;
+    mode=next;select.value=mode;updateDialogueButton();
     $('.reel-quiet').hidden=recorded||mode!=='real';
     if(mode!=='off'){lastMode=mode;if(playing)audio.enable()}
     preferences();sync();
@@ -271,13 +308,49 @@ export function openCinema(root,n,lesson,storage){
   $('#reel-rate').value=rate;select.value=mode;$('#reel-hold').checked=hold;
   get('play').disabled=true;flag('repeat',repeat);reading(false);
   $('.reel-quiet').hidden=recorded||mode!=='real';
+  function updateDialogueButton(){
+    if(!dialogueButton)return;
+    const muted=mode==='off';
+    dialogueButton.textContent=muted?'الصوت مكتوم':playDialogue?'الحوار مسموع':'الحوار مكتوم';
+    dialogueButton.disabled=muted;
+    flag('dialogue',playDialogue&&!muted);
+    dialogueButton.title=muted?'غيّر إعداد الصوت أولًا':playDialogue?'اكتم صوت الشخصيات':'شغّل صوت الشخصيات';
+    dialogueButton.setAttribute('aria-label',dialogueButton.title);
+  }
+  function changeMode(v){
+    continuous=v;
+    stage.classList.toggle('cinematic',v);
+    const btn=get('continuous');
+    flag('continuous',v);
+    btn.textContent=v?'العودة للمذاكرة':'مشاهدة متصلة';
+    btn.title=v?'إظهار الشرح والأسئلة':'شاهد القصة دون فواصل الأسئلة';
+    btn.setAttribute('aria-label',btn.textContent);
+    if(v&&stage.classList.contains('zoomed'))zoom(false);
+    get('zoom').disabled=v;
+    $('#reel-hold').disabled=v;
+    preferences();
+  }
+  if(dialogueButton){
+    updateDialogueButton();
+    on('dialogue',()=>{
+      playDialogue=!playDialogue;updateDialogueButton();preferences();sync();
+    });
+    changeMode(continuous&&!!where(t).story);
+    on('continuous',()=>{
+      changeMode(!continuous);
+      if(continuous&&(!current.story||t>=duration))seekTo(adjacentStory(scenes,current,1)?.start??0);
+      else render();
+    });
+  }
   render();fill();showState();
   listen($('#reel-change'),'change',e=>{location.hash='film-'+e.target.value});
   listen($('#reel-rate'),'change',e=>{rate=Number(e.target.value);preferences();sync()});
   listen(select,'change',()=>sound(select.value));
   listen($('#reel-hold'),'change',e=>{hold=e.target.checked;preferences()});
   listen(seek,'input',()=>seekTo(Number(seek.value)));
-  listen(find,'input',fill);listen(kind,'change',fill);
+  let searchDelay;
+  listen(find,'input',()=>{clearTimeout(searchDelay);searchDelay=setTimeout(fill,130)});
+  ctrl.signal.addEventListener('abort',()=>clearTimeout(searchDelay));listen(kind,'change',fill);
   listen(list,'click',e=>{
     const entry=e.target.closest('[data-id]');
     if(!entry)return;
@@ -288,8 +361,8 @@ export function openCinema(root,n,lesson,storage){
   on('play',play);listen(canvas,'click',play);
   on('read',()=>reading(!stage.classList.contains('reading')));
   on('again',()=>seekTo(current.start));
-  on('prev',()=>seekTo(scenes[current.id-1]?.start??0));
-  on('next',()=>seekTo(scenes[current.id+1]?.start??duration));
+  on('prev',()=>seekTo((continuous?adjacentStory(scenes,current,-1):scenes[current.id-1])?.start??0));
+  on('next',()=>seekTo((continuous?adjacentStory(scenes,current,1):scenes[current.id+1])?.start??duration));
   listen($('#reel-ask'),'click',event=>{
     const btn=event.target.closest('[data-choice-film]');
     if(!btn||!current.choices)return;
@@ -325,6 +398,7 @@ export function openCinema(root,n,lesson,storage){
   on('full',full);
   const picture=$('.reel-picture');
   function zoom(v){
+    if(continuous&&v)return;
     stage.classList.toggle('zoomed',v);
     picture.tabIndex=v?0:-1;
     picture.setAttribute('aria-label',v?'الرسم المكبّر، حرّكه باللمس أو بأسهم الاتجاهات':'إطار الفيلم');
@@ -356,11 +430,20 @@ export function openCinema(root,n,lesson,storage){
     else return;
     e.preventDefault();
   });
+  listen(canvas,'contextlost',()=>{
+    if(playing)pause();
+    lost=true;reading(true);get('play').disabled=true;
+    $('#voice-status').textContent='توقف الرسم مؤقتًا. الشرح متاح بالأسفل.';
+  });
+  listen(canvas,'contextrestored',()=>{
+    $('#voice-status').textContent='';lost=false;get('play').disabled=!paint;
+    render();
+  });
   listen(document,'visibilitychange',()=>{if(document.hidden&&playing)pause()});
   listen(window,'pagehide',()=>{if(playing)pause()});
   renderer(canvas,film).then(p=>{
     if(ctrl.signal.aborted)return;
-    paint=p;render();$('.reel-loading').remove();get('play').disabled=false;
+    paint=p;render();$('.reel-loading').remove();get('play').disabled=lost;
   }).catch(()=>{
     if(!ctrl.signal.aborted)$('.reel-loading').innerHTML='تعذّر تجهيز الرسم. <a href="#films">ارجع للقاعة وحاول مجددًا</a>';
   });

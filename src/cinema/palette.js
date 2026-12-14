@@ -73,6 +73,12 @@ export const palette = {
     {file:'steps-floor-08.mp3',real:true,d:1.11},
     {file:'steps-shore-09.mp3',real:true,d:1.05},
     {file:'steps-shore-10.mp3',real:true,d:1.05},
+    {file:'steps-gravel-11.mp3',real:true,d:1.28},
+    {file:'steps-gravel-12.mp3',real:true,d:0.94},
+    {file:'steps-gravel-13.mp3',real:true,d:1.28},
+    {file:'steps-gravel-14.mp3',real:true,d:1.09},
+    {file:'steps-gravel-15.mp3',real:true,d:1.2},
+    {file:'steps-gravel-16.mp3',real:true,d:1.04},
   ],
   wood: [
     {file:'wood-block-01.mp3',real:true,d:0.7},
@@ -84,6 +90,10 @@ export const palette = {
     {file:'wood-open-07.mp3',real:true,d:1.21},
     {file:'wood-slide-08.mp3',real:true,d:0.98},
     {file:'wood-slide-09.mp3',real:true,d:0.94},
+    {file:'wood-creak-10.mp3',real:true,d:0.78},
+    {file:'wood-creak-11.mp3',real:true,d:1.16},
+    {file:'wood-piece-12.mp3',real:true,d:0.48},
+    {file:'wood-piece-13.mp3',real:true,d:0.93},
   ],
   paper: [
     {file:'paper-rustle-01.mp3',real:true,d:0.55},
@@ -118,6 +128,9 @@ export const palette = {
     {file:'water-drop-11.mp3',real:true,d:0.54},
     {file:'water-drop-12.mp3',real:true,d:0.85},
     {file:'water-drop-13.mp3',real:true,d:0.47},
+    {file:'water-river-14.mp3',real:true,d:1.22},
+    {file:'water-river-15.mp3',real:true,d:1.16},
+    {file:'water-river-16.mp3',real:true,d:1.2},
   ],
   leaf: [
     {file:'leaf-branch-01.mp3',real:true,d:0.57},
@@ -143,6 +156,9 @@ export const palette = {
     {file:'stone-scrape-04.mp3',real:true,d:0.72},
     {file:'stone-scrape-05.mp3',real:true,d:0.49},
     {file:'stone-scrape-06.mp3',real:true,d:0.74},
+    {file:'stone-gravel-07.mp3',real:true,d:0.69},
+    {file:'stone-gravel-08.mp3',real:true,d:0.85},
+    {file:'stone-gravel-09.mp3',real:true,d:0.91},
   ],
   glass: [
     {file:'glass-cup-01.mp3',real:true,d:0.76},
@@ -174,6 +190,12 @@ export const palette = {
     {file:'metal-key-10.mp3',real:true,d:0.31},
     {file:'metal-coin-11.mp3',real:true,d:0.67},
     {file:'metal-coin-12.mp3',real:true,d:0.98},
+    {file:'metal-train-13.mp3',real:true,d:1.26},
+    {file:'metal-train-14.mp3',real:true,d:1.26},
+    {file:'metal-train-15.mp3',real:true,d:1.29},
+    {file:'metal-train-16.mp3',real:true,d:1.25},
+    {file:'metal-chain-17.mp3',real:true,d:0.56},
+    {file:'metal-chain-18.mp3',real:true,d:0.99},
   ],
   ink: [
     {file:'ink-bloom-01.mp3',real:false,d:0.665833},
@@ -200,6 +222,35 @@ export const palette = {
     {file:'string-pluck-07.mp3',real:false,d:0.98},
     {file:'string-pluck-08.mp3',real:false,d:0.87},
   ],
+  clock: [
+    {file:'clock-tick-01.mp3',real:true,d:1.22},
+    {file:'clock-tick-02.mp3',real:true,d:1.24},
+    {file:'clock-tick-03.mp3',real:true,d:1.29},
+    {file:'clock-tick-04.mp3',real:true,d:1.22},
+  ],
+  birds: [
+    {file:'birds-wing-01.mp3',real:true,d:0.83},
+    {file:'birds-wing-02.mp3',real:true,d:1.04},
+    {file:'birds-eagle-03.mp3',real:true,d:1.28},
+    {file:'birds-eagle-04.mp3',real:true,d:0.82},
+    {file:'birds-eagle-05.mp3',real:true,d:1.17},
+    {file:'birds-call-06.mp3',real:true,d:1.21},
+    {file:'birds-call-07.mp3',real:true,d:1.1},
+    {file:'birds-call-08.mp3',real:true,d:1.27},
+    {file:'birds-call-09.mp3',real:true,d:1.2},
+    {file:'birds-call-10.mp3',real:true,d:1.15},
+    {file:'birds-call-11.mp3',real:true,d:1.21},
+  ],
+  machine: [
+    {file:'machine-loom-01.mp3',real:true,d:0.92},
+    {file:'machine-loom-02.mp3',real:true,d:0.94},
+    {file:'machine-propeller-03.mp3',real:true,d:1.28},
+    {file:'machine-propeller-04.mp3',real:true,d:1.25},
+    {file:'machine-reel-05.mp3',real:true,d:0.7},
+    {file:'machine-reel-06.mp3',real:true,d:1.27},
+    {file:'machine-switch-07.mp3',real:true,d:0.18},
+    {file:'machine-switch-08.mp3',real:true,d:0.32},
+  ],
 };
 
 // Keep cue selection deterministic across scrubbing, replays and exports.
@@ -207,19 +258,28 @@ export const palette = {
 function role(key, label) {
   switch (key) {
     case 'page': return /يغلق|ينغلق|غلق|إغلاق|إطباق/.test(label) ? 'shut' : 'turn';
-    case 'steps': return /شاطئ|رمل/.test(label) ? 'shore' : 'floor';
+    case 'steps': return /شاطئ|رمل/.test(label) ? 'shore' : /زقاق|حصى|خارج|طريق/.test(label) ? 'gravel' : 'floor';
+    case 'birds': return /نسر|نسور/.test(label) ? 'eagle' : /رفرف|جناح/.test(label) ? 'wing' : 'call';
+    case 'machine':
+      if (/طائرة/.test(label)) return 'propeller';
+      if (/مكوك|نول/.test(label)) return 'loom';
+      if (/بكرة|شريط/.test(label)) return 'reel';
+      return 'switch';
     case 'wood':
+      if (/رقعة/.test(label)) return 'piece';
+      if (/صرير|ساقية/.test(label)) return 'creak';
       if (/طرق|دق/.test(label)) return 'knock';
       if (/باب|مصراع|مصاريع|نافذ/.test(label)) return 'open';
       if (/خشبة المسرح|على الخشبة|رفوف|ساقية|درج/.test(label)) return 'slide';
       return 'block';
     case 'water':
       if (/قطر|مطر|دوائر/.test(label)) return 'drop';
-      if (/نيل|نهر|حقل|مجرى|الزرع|قناة/.test(label)) return 'river';
+      if (/نيل|نهر|حقل|مجرى|الزرع|قناة|الصخر|الساقية/.test(label)) return 'river';
       return 'wave';
     case 'cloth': return /ستار|ستائر/.test(label) ? 'curtain' : 'fabric';
-    case 'stone': return /أرنب|قدم|خطو|حصى/.test(label) ? 'gravel' : 'scrape';
+    case 'stone': return /أرنب|قدم|خطو|حصى|الحصى/.test(label) ? 'gravel' : 'scrape';
     case 'metal':
+      if (/قيد|سلسلة/.test(label)) return 'chain';
       if (/قطار/.test(label)) return 'train';
       if (/نقود|عملة|عملات/.test(label)) return 'coin';
       if (/مفتاح|قفل/.test(label)) return 'key';
@@ -229,15 +289,20 @@ function role(key, label) {
 }
 
 const symbolic = {
+  clock: /الزمن/,
   glass: /عدسة|مصباح|ساعة|سطوع|ضوء/,
   wind: /اختفاء|غروب|الليل|تحليق|انتقال النظر|النسر/,
-  metal: /خيال|عودة الزمن|عقرب الزمن/,
+  metal: /خيال|عودة الزمن|عقرب الزمن|الرصد|الميزان|المنظار/,
   leaf: /نمو|غرس|اخضرار|انفتاح|تنمو/,
   stone: /ظهور طبقات|يرتفع بناء/,
-  wood: /ساقية/,
+  wood: /ساقية|المنظار|الثمر|الخبز/,
   paper: /تقارب الشواهد/,
   quill: /غياب|خيال/,
 };
+
+export function soundRole(key, label = '') {
+  return key + '-' + (role(key,label.replace(/[\u064B-\u065F\u0670\u0640]/gu,'')) || 'any');
+}
 
 export function pickSound(key, label = '', index = 0) {
   const plain = label.replace(/[\u064B-\u065F\u0670\u0640]/gu, '');
